@@ -1,7 +1,7 @@
-// Estúdio Eternize — controle remoto, versão 0.17.48 (gerado por leona/gerar.py)
+// Estúdio Eternize — controle remoto, versão 0.17.49 (gerado por leona/gerar.py)
 (function () {
 'use strict';
-const VERSAO_SCRIPT = '0.17.48';
+const VERSAO_SCRIPT = '0.17.49';
 // Faz o código da extensão (content.js) rodar no Tampermonkey: cria um "chrome" de mentira com as mesmas funções
 // (guardar dados, falar com o Estúdio deste computador). O código do menu é o MESMO da extensão.
 const chrome = (() => {
@@ -191,10 +191,14 @@ const chrome = (() => {
   let buscando = false;
   var modoPronta = false, prontaSrc = '';   // "prévia já enviada": usa uma imagem que NÓS mandamos no chat e gera só o vídeo dela
   var marcas = new Map(), marcasChat = '';   // foto (endereço) -> ['P1', 'P3']: o que já foi marcado neste chat
+  let pincel = 60;   // tamanho do pincel de borrar, em pontos da tela
   let autoEnvio = true;   // chave "Envio automático ao cliente" (liga/desliga os botões "e enviar")
   const janelaPagina = (typeof unsafeWindow !== 'undefined' && unsafeWindow) || window;
   const ico = (d, t = 16) => '<svg class="ico" width="' + t + '" height="' + t + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
   const IC = {
+    borrar: ico('<path d="M20 4 11 13"/><g class="cerdas"><path d="M10 12c-4 0-3 5-7 8 5 1 10 0 9-5 0-2-1-3-2-3z" fill="currentColor"/></g>'),
+    lixeira: ico('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'),
+    voltaUm: ico('<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>'),
     fora: ico('<path class="sobe" d="M12 15V4M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>'),
     tesoura: ico('<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>'),
     girarEsq: ico('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>'),
@@ -371,7 +375,7 @@ const chrome = (() => {
     .tb{border:1px solid #2a2c35;background:#16171c;color:#c9cdda;border-radius:8px;padding:7px 12px;cursor:pointer;font-size:13px}
     .tb:hover{border-color:#4c8dff}.tb.on{background:#4c8dff;color:#fff;border-color:#4c8dff}.tb:disabled{opacity:.5;cursor:wait}
     .edit-meio{flex:1;min-height:0;display:flex}
-    .edit-corpo{flex:1;min-height:0;min-width:0;display:flex;align-items:center;justify-content:center;padding:12px;overflow:auto}
+    .edit-corpo{position:relative;flex:1;min-height:0;min-width:0;display:flex;align-items:center;justify-content:center;padding:12px;overflow:auto}
     .stage{position:relative;line-height:0;user-select:none;touch-action:none}
     .stage canvas{display:block;border-radius:6px}
     .crop{position:absolute;border:2px dashed #4c8dff;cursor:pointer;box-sizing:border-box;touch-action:none;background:rgba(255,255,255,.04)}
@@ -386,7 +390,16 @@ const chrome = (() => {
     .crop i[data-h=ne]{right:-9px;top:-9px;cursor:nesw-resize}.crop i[data-h=e]{right:-9px;top:calc(50% - 8px);cursor:ew-resize}
     .crop i[data-h=se]{right:-9px;bottom:-9px;cursor:nwse-resize}.crop i[data-h=s]{left:calc(50% - 8px);bottom:-9px;cursor:ns-resize}
     .crop i[data-h=sw]{left:-9px;bottom:-9px;cursor:nesw-resize}.crop i[data-h=w]{left:-9px;top:calc(50% - 8px);cursor:ew-resize}
-    .edit-rod{display:flex;justify-content:space-between;gap:10px;padding:12px 18px;background:#191a20;border-top:1px solid #2a2c35;align-items:center}
+    .edit-rod{display:flex;justify-content:space-between;gap:10px;padding:12px 18px;background:#191a20;border-top:1px solid #2a2c35;align-items:center;flex-wrap:wrap}
+    /* borrar rosto: pincel redondo, como no Photoshop */
+    .edit-top .tb .cerdas{transform-origin:11px 13px}.edit-top .tb:hover .cerdas{animation:pincelar .9s ease-in-out infinite}
+    @keyframes pincelar{50%{transform:rotate(-20deg)}}
+    .borr{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.borr .tb{display:inline-flex;align-items:center;gap:6px}.borr .tb:disabled{cursor:default}
+    .borr .ico{transition:transform .25s ease}.borr .tb:not(:disabled):hover .ico{transform:scale(1.2) rotate(-8deg)}
+    .borr .tam{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:#c9cdda;margin-right:4px}.borr .tam input{width:140px;margin:0;accent-color:#4c8dff;cursor:pointer}
+    .stage.borrando{overflow:hidden}.stage.borrando canvas{cursor:none;touch-action:none}.stage.borrando .crop{pointer-events:none;box-shadow:none;opacity:.45;border-style:dashed}.stage.borrando .crop i{display:none}
+    .ponta{position:absolute;display:none;box-sizing:border-box;border:1.5px solid #fff;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.6),inset 0 0 0 1px rgba(0,0,0,.6);pointer-events:none;z-index:3}
+    .dicab{position:absolute;left:50%;top:8px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);text-align:center;background:rgba(12,13,18,.88);border:1px solid #2a2c35;color:#ececf0;border-radius:999px;padding:5px 14px;font-size:13px;line-height:1.35;pointer-events:none;z-index:4}
     .pick{width:60px;height:60px;border-radius:8px;overflow:hidden;border:2px solid transparent;cursor:pointer;padding:0;background:#000}
     .pick img{width:100%;height:100%;object-fit:cover;display:block}
     .pick:hover{border-color:#8b90a0}.pick.at{border-color:#4c8dff}
@@ -1008,8 +1021,48 @@ const chrome = (() => {
     c.drawImage(img, -sw / 2, -sh / 2);
     return cv;
   }
+  // ---------- borrar rosto com pincel ----------
+  // cada traço: r (raio) e pts (o caminho), em unidades da LARGURA da foto já girada
+  function juntarTracos(tracos) {   // traços que se encostam viram uma área só: a força do borrão vem do tamanho da área, não da grossura do pincel
+    const areas = tracos.map(t => ({ tracos: [t], x0: Math.min(...t.pts.map(p => p[0])) - t.r, y0: Math.min(...t.pts.map(p => p[1])) - t.r, x1: Math.max(...t.pts.map(p => p[0])) + t.r, y1: Math.max(...t.pts.map(p => p[1])) + t.r }));
+    for (let i = 0; i < areas.length; i++) for (let j = i + 1; j < areas.length; j++) {
+      const a = areas[i], b = areas[j];
+      if (a.x0 > b.x1 || b.x0 > a.x1 || a.y0 > b.y1 || b.y0 > a.y1) continue;
+      a.tracos.push(...b.tracos); a.x0 = Math.min(a.x0, b.x0); a.y0 = Math.min(a.y0, b.y0); a.x1 = Math.max(a.x1, b.x1); a.y1 = Math.max(a.y1, b.y1);
+      areas.splice(j, 1); j = i;   // a área cresceu: confere as outras de novo
+    }
+    return areas;
+  }
+  function borrar(cv, tracos) {   // pinta por cima do caminho do pincel uma versão bem desfocada, com a borda suave
+    if (!tracos || !tracos.length) return cv;
+    const W = cv.width, c = cv.getContext('2d');
+    const tela = (w, h) => { const t = document.createElement('canvas'); t.width = w; t.height = h; return t; };
+    for (const a of juntarTracos(tracos)) {
+      const lado = Math.max(2, .08 * W, Math.min(a.x1 - a.x0, a.y1 - a.y0) * W), suave = Math.max(1, Math.min(...a.tracos.map(t => t.r)) * W * .12), folga = suave * 5;
+      const x0 = Math.max(0, Math.floor(a.x0 * W - folga)), y0 = Math.max(0, Math.floor(a.y0 * W - folga)), w = Math.min(cv.width, Math.ceil(a.x1 * W + folga)) - x0, h = Math.min(cv.height, Math.ceil(a.y1 * W + folga)) - y0;
+      if (w < 2 || h < 2) continue;
+      const k = 6 / lado;   // a área pintada vira 6 pontos no lado menor: o rosto não dá para reconhecer
+      const mini = tela(Math.max(2, Math.round(w * k)), Math.max(2, Math.round(h * k))), m = mini.getContext('2d');
+      m.imageSmoothingQuality = 'high'; m.drawImage(cv, x0, y0, w, h, 0, 0, mini.width, mini.height);
+      const cheia = tela(w, h), f = cheia.getContext('2d'); f.imageSmoothingQuality = 'high'; f.drawImage(mini, 0, 0, w, h);
+      const lisa = tela(w, h), l = lisa.getContext('2d'); l.drawImage(cheia, 0, 0); l.filter = 'blur(' + (.6 / k) + 'px)'; l.drawImage(cheia, 0, 0); l.filter = 'none';
+      const mascara = tela(w, h), q = mascara.getContext('2d'); q.filter = 'blur(' + suave + 'px)'; q.lineCap = q.lineJoin = 'round';
+      for (const t of a.tracos) {
+        const r = t.r * W + suave * 2, ponto = p => [p[0] * W - x0, p[1] * W - y0];
+        q.beginPath(); q.arc(...ponto(t.pts[0]), r, 0, Math.PI * 2); q.fill();
+        if (t.pts.length > 1) { q.beginPath(); q.moveTo(...ponto(t.pts[0])); for (const p of t.pts.slice(1)) q.lineTo(...ponto(p)); q.lineWidth = 2 * r; q.stroke(); }
+      }
+      l.globalCompositeOperation = 'destination-in'; l.drawImage(mascara, 0, 0);
+      c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(lisa, x0, y0); c.restore();   // a foto girada deixa o canvas deslocado
+    }
+    return cv;
+  }
+  const alturaDe = e => { const r = ((e.rot % 4) + 4) % 4, w = e.img.naturalWidth, h = e.img.naturalHeight; return r % 2 ? w / h : h / w; };   // altura da foto girada, em larguras
+  const espelharTracos = ts => ts.map(t => ({ r: t.r, pts: t.pts.map(([x, y]) => [1 - x, y]) }));
+  const girarTracos = (ts, passo, hn) => ts.map(t => ({ r: t.r / hn, pts: t.pts.map(([x, y]) => passo > 0 ? [1 - y / hn, x / hn] : [y / hn, (1 - x) / hn]) }));
   function renderFinal(img, e, maxSide) {
     const base = renderBase(img, e, 6000);
+    borrar(base, e.tracos);
     const c = e.crop || { x: 0, y: 0, w: 1, h: 1 };
     const sx = Math.round(c.x * base.width), sy = Math.round(c.y * base.height);
     const sw = Math.max(1, Math.round(c.w * base.width)), sh = Math.max(1, Math.round(c.h * base.height));
@@ -1028,7 +1081,7 @@ const chrome = (() => {
     const fim = renderFinal(img, estado, 1800);
     const blob = await new Promise(r => fim.toBlob(r, 'image/jpeg', 0.92));
     p.editada = { b64: await blobParaB64(blob), thumb: renderFinal(img, estado, 480).toDataURL('image/jpeg', 0.85) };
-    p.edit = { rot: ((estado.rot % 4) + 4) % 4, flip: estado.flip, crop: estado.crop ? { ...estado.crop } : null };
+    p.edit = { rot: ((estado.rot % 4) + 4) % 4, flip: estado.flip, crop: estado.crop ? { ...estado.crop } : null, tracos: (estado.tracos || []).slice() };
   }
 
   async function abrirEditor(i) {
@@ -1036,7 +1089,7 @@ const chrome = (() => {
     const p = pessoas[i];
     // começa pela foto desta pessoa; se não tem, pela foto que as outras já usam (a de grupo); senão a primeira
     const fid = p.foto || (pessoas.find(q => q.foto) || {}).foto || fotosSel[0].id;
-    ed = { i, fotoId: null, img: null, rot: 0, flip: false, crop: null, carregando: true };
+    ed = { i, fotoId: null, img: null, rot: 0, flip: false, crop: null, carregando: true, tracos: [], hist: [], borrando: false };
     $('#edit').classList.add('on');
     await escolherFoto(fid);
   }
@@ -1051,6 +1104,7 @@ const chrome = (() => {
       const g = p.foto === fid && p.edit ? p.edit : (giros[f.src] || { rot: 0, flip: false });
       ed.img = img; ed.rot = g.rot; ed.flip = g.flip;
       ed.crop = p.foto === fid && p.edit && p.edit.crop ? { ...p.edit.crop } : { ...CORTE_INICIAL };
+      ed.tracos = p.foto === fid && p.edit && p.edit.tracos ? p.edit.tracos.slice() : []; ed.hist = []; ed.borrando = false;
       ed.carregando = false;
     } catch (er) { if (ed) { ed.carregando = false; ed.img = null; ed.erro = (er && er.message) || String(er); } }
     desenharEditor();
@@ -1065,10 +1119,11 @@ const chrome = (() => {
       <div class="edit-top"><h4>Recortar a pessoa ${ed.i + 1}</h4>
         <button class="tb" data-ed="esq">${IC.girarEsq} Girar à esquerda</button><button class="tb" data-ed="dir">${IC.girarDir} Girar à direita</button>
         <button class="tb ${ed.flip ? 'on' : ''}" data-ed="flip">${IC.espelho} Espelhar</button>
+        <button class="tb ${ed.borrando ? 'on' : ''}" data-ed="borrar" title="Borrar um rosto (ou o que não pode aparecer)" aria-pressed="${ed.borrando}">${IC.borrar} Borrar</button>
         <button class="tb" data-ed="zero" style="margin-left:auto">Desfazer giro</button></div>
       <div class="edit-meio"><div class="edit-pes"><span>Fotos do cliente (${fotosSel.length})</span>${miniaturas}</div>
       <div class="edit-corpo" id="editcorpo">${ed.carregando ? '<div class="ocupado">Abrindo a foto…</div>' : ed.erro ? `<div class="aviso bad">${esc(ed.erro)}</div>` : '<div class="stage" id="stage"><canvas id="ec"></canvas></div>'}</div></div>
-      <div class="edit-rod"><span class="res">Gire se precisar, depois arraste a moldura sobre a pessoa e ajuste pelas bolinhas.</span>
+      <div class="edit-rod">${ed.borrando ? `<div class="borr"><label class="tam">Tamanho do pincel <input type="range" data-pincel min="10" max="200" step="5" value="${pincel}" title="As teclas [ e ] também mudam"></label><button class="tb" data-ed="desfazer" title="Ctrl+Z" ${ed.hist.length ? '' : 'disabled'}>${IC.voltaUm} Desfazer</button><button class="tb" data-ed="limpar" ${ed.tracos.length ? '' : 'disabled'}>${IC.lixeira} Apagar tudo</button></div>` : '<span class="res">Gire se precisar, depois arraste a moldura sobre a pessoa e ajuste pelos pontos azuis.</span>'}
         <div style="display:flex;gap:8px"><button class="tb" data-ed="cancelar">Cancelar</button><button class="tb on" data-ed="usar" ${ed.img && !ed.carregando ? '' : 'disabled'} style="padding:9px 18px;font-weight:700">Usar como P${ed.i + 1}</button></div></div>`;
     const pes = $('#edit').querySelector('.edit-pes');
     if (pes) { pes.scrollTop = rolagem; if (!rolagem) { const at = pes.querySelector('.pick.at'); if (at) at.scrollIntoView({ block: 'nearest' }); } }
@@ -1076,13 +1131,62 @@ const chrome = (() => {
       const area = $('#editcorpo'), base0 = renderBase(ed.img, ed, 1600);
       const k = Math.min((area.clientWidth - 24) / base0.width, (area.clientHeight - 24) / base0.height, 4);   // ocupa toda a área livre (até 4x, para foto pequena também ficar grande)
       const ec = $('#ec'); ec.width = Math.max(1, Math.round(base0.width * k)); ec.height = Math.max(1, Math.round(base0.height * k));
-      ec.getContext('2d').drawImage(base0, 0, 0, ec.width, ec.height);
+      ed.base = base0; pintaFoto();
+      $('#stage').classList.toggle('borrando', ed.borrando);
       $('#stage').insertAdjacentHTML('beforeend', `<div class="crop ativo" id="crop"><b class="rot">P${ed.i + 1}</b>${['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].map(h => `<i data-h="${h}"></i>`).join('')}</div>`);
       posCorte();
       $('#crop').addEventListener('pointerdown', ev => arrastar(ev, ev.target.dataset.h || 'move'));
+      if (ed.borrando) {
+        $('#stage').insertAdjacentHTML('beforeend', '<i class="ponta"></i>');
+        ec.addEventListener('pointerdown', pintar);
+        ec.addEventListener('pointermove', ev => { const r = ec.getBoundingClientRect(); porPonta(ev.clientX - r.left, ev.clientY - r.top); });
+        ec.addEventListener('pointerleave', esconderPonta);
+        if (!ed.tracos.length) area.insertAdjacentHTML('beforeend', '<span class="dicab">Passe o pincel por cima do rosto</span>');
+      }
+      const tam = $('#edit [data-pincel]');
+      if (tam) { tam.oninput = () => mudarPincel(+tam.value); tam.onchange = esconderPonta; }
     }
     $('#edit').querySelectorAll('[data-ed]').forEach(b => b.onclick = () => acaoEditor(b.dataset.ed));
     $('#edit').querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { if (+b.dataset.pick !== ed.fotoId) escolherFoto(+b.dataset.pick); });
+  }
+  const lim = (v, a, b) => Math.min(Math.max(v, a), b);
+  function pintaFoto() {   // a prévia: a foto girada com o que o pincel já borrou
+    const ec = $('#ec'); if (!ec || !ed.base) return;
+    ec.getContext('2d').drawImage(ed.base, 0, 0, ec.width, ec.height); borrar(ec, ed.tracos);
+  }
+  const botoesPincel = () => {
+    const d = $('#edit [data-ed="desfazer"]'), l = $('#edit [data-ed="limpar"]');
+    if (d) d.disabled = !ed.hist.length; if (l) l.disabled = !ed.tracos.length;
+  };
+  function porPonta(x, y) {   // o círculo que mostra onde e de que tamanho o pincel vai passar
+    const p = $('#edit .ponta'); if (!p) return;
+    if (x !== undefined) { p.dataset.x = x; p.dataset.y = y; p.style.display = 'block'; }
+    Object.assign(p.style, { width: pincel + 'px', height: pincel + 'px', left: p.dataset.x - pincel / 2 + 'px', top: p.dataset.y - pincel / 2 + 'px' });
+  }
+  function esconderPonta() { const p = $('#edit .ponta'); if (p) p.style.display = 'none'; }
+  function mudarPincel(v) {
+    pincel = lim(v, 10, 200);
+    const s = $('#edit [data-pincel]'); if (s) s.value = pincel;
+    const p = $('#edit .ponta'), ec = $('#ec');
+    if (p && ec) { if (p.style.display === 'block') porPonta(); else porPonta(ec.width / 2, ec.height / 2); }   // sem o mouse na foto, mostra o tamanho no meio
+  }
+  function pintar(ev) {   // apertar pinta uma bola; arrastar pinta o caminho
+    if (!ed || !ed.borrando || ev.button > 0) return;
+    ev.preventDefault(); ev.stopPropagation();
+    const ec = ev.currentTarget, r = ec.getBoundingClientRect(), hn = alturaDe(ed);
+    const ponto = e => [lim((e.clientX - r.left) / r.width, 0, 1), lim((e.clientY - r.top) / r.width, 0, hn)];
+    const traco = { r: pincel / 2 / r.width, pts: [ponto(ev)] };
+    ed.hist.push(ed.tracos); ed.tracos = [...ed.tracos, traco];
+    const aviso = $('#edit .dicab'); if (aviso) aviso.remove();   // já entendeu: o aviso sai de cima da foto
+    porPonta(ev.clientX - r.left, ev.clientY - r.top); pintaFoto(); botoesPincel();
+    try { ec.setPointerCapture(ev.pointerId); } catch (x) {}
+    const mover = e => {
+      const p = ponto(e), u = traco.pts[traco.pts.length - 1];
+      if (Math.hypot(p[0] - u[0], p[1] - u[1]) * r.width < 2) return;
+      traco.pts.push(p); pintaFoto();
+    };
+    const soltar = () => { ec.removeEventListener('pointermove', mover); ec.removeEventListener('pointerup', soltar); ec.removeEventListener('pointercancel', soltar); };
+    ec.addEventListener('pointermove', mover); ec.addEventListener('pointerup', soltar); ec.addEventListener('pointercancel', soltar);
   }
   function posCorte() {
     const cv = $('#ec'), el = $('#crop'); if (!cv || !el || !ed.crop) return;
@@ -1093,8 +1197,7 @@ const chrome = (() => {
   function arrastar(ev, modo) {
     ev.preventDefault();
     const alvo = ev.currentTarget, st = $('#stage').getBoundingClientRect(), r0 = { ...ed.crop }, x0 = ev.clientX, y0 = ev.clientY;
-    const lim = (v, a, b) => Math.min(Math.max(v, a), b);
-    alvo.setPointerCapture(ev.pointerId);
+    try { alvo.setPointerCapture(ev.pointerId); } catch (x) {}
     const mover = e => {
       const dx = (e.clientX - x0) / st.width, dy = (e.clientY - y0) / st.height;
       let x1 = r0.x, y1 = r0.y, x2 = r0.x + r0.w, y2 = r0.y + r0.h;
@@ -1118,15 +1221,22 @@ const chrome = (() => {
     if (a === 'cancelar') return fecharEditor();
     if (ed.carregando) return;   // a foto escolhida ainda está abrindo: a imagem em memória é a ANTERIOR (outra pessoa), não dá para girar nem usar
     const girou = () => { giros[ed.src] = { rot: ed.rot, flip: ed.flip }; ed.crop = { ...CORTE_INICIAL }; desenharEditor(); };   // o giro fica lembrado para os próximos recortes desta foto
-    if (a === 'esq' || a === 'dir') { ed.rot += a === 'dir' ? 1 : -1; return girou(); }
-    if (a === 'flip') { ed.flip = !ed.flip; return girou(); }
-    if (a === 'zero') { ed.rot = 0; ed.flip = false; return girou(); }
+    // o borrão acompanha a foto: se sumisse ao girar, o rosto iria sem borrar
+    if (a === 'esq' || a === 'dir') { const passo = a === 'dir' ? 1 : -1; if (ed.img) ed.tracos = girarTracos(ed.tracos, ed.flip ? -passo : passo, alturaDe(ed)); ed.hist = []; ed.rot += passo; return girou(); }
+    if (a === 'flip') { ed.tracos = espelharTracos(ed.tracos); ed.hist = []; ed.flip = !ed.flip; return girou(); }
+    if (a === 'zero') {
+      if (ed.img) { let b = ed.flip ? espelharTracos(ed.tracos) : ed.tracos, hn = alturaDe(ed); for (let k = ((ed.rot % 4) + 4) % 4; k > 0; k--) { b = girarTracos(b, -1, hn); hn = 1 / hn; } ed.tracos = b; ed.hist = []; }
+      ed.rot = 0; ed.flip = false; return girou();
+    }
+    if (a === 'borrar') { if (!ed.img) return; ed.borrando = !ed.borrando; return desenharEditor(); }
+    if (a === 'limpar') { if (!ed.tracos.length) return; ed.hist.push(ed.tracos); ed.tracos = []; pintaFoto(); return botoesPincel(); }
+    if (a === 'desfazer') { if (!ed.hist.length) return; ed.tracos = ed.hist.pop(); pintaFoto(); return botoesPincel(); }
     if (a === 'usar' && ed.img) {
-      const { i, fotoId, img, rot, flip } = ed, crop = { ...ed.crop };
+      const { i, fotoId, img, rot, flip } = ed, crop = { ...ed.crop }, tracos = ed.tracos.slice();
       $('#edit').querySelectorAll('button').forEach(b => { b.disabled = true; });
       try {
         pessoas[i].foto = fotoId;      // o recorte vai para o quadrado que abriu esta tela
-        await aplicarEstado(i, img, { rot, flip, crop });
+        await aplicarEstado(i, img, { rot, flip, crop, tracos });
         const prox = pessoas.findIndex(q => !q.foto);   // o marcador já pula para a próxima pessoa sem foto
         ativa = prox >= 0 ? prox : i;
         msg = '';
@@ -1157,7 +1267,7 @@ const chrome = (() => {
         <div class="slot ${i === ativa ? 'ativa' : ''} ${f ? 'cheio' : ''}" data-slot="${i}">
           <b>${emJuntos() ? (n === 3 ? 'Foto com as três pessoas' : 'Foto com as duas pessoas') : 'P' + (i + 1)}</b>
           <div class="acs"><button data-fora="${i}" title="Foto de fora: cole com Ctrl+V, arraste para cá ou clique para escolher no computador" aria-label="Foto de fora">${IC.fora}</button><button data-edit="${i}" title="Recortar esta pessoa de uma foto do cliente" aria-label="Recortar">${IC.tesoura}</button>${f ? `<button data-lim="${i}" title="Tirar a foto" aria-label="Tirar a foto">${IC.fechar}</button>` : ''}</div>
-          ${f ? `<img src="${esc(p.editada ? p.editada.thumb : f.src)}">${p.editada ? '<span class="etq">recortada</span>' : f.externa ? '<span class="etq">de fora</span>' : ''}` : '<span class="dica">Clique numa foto do chat, cole uma de fora (Ctrl+V) ou use a tesoura para recortar</span>'}
+          ${f ? `<img src="${esc(p.editada ? p.editada.thumb : f.src)}">${p.editada ? `<span class="etq">${p.edit && p.edit.tracos && p.edit.tracos.length ? 'borrada' : 'recortada'}</span>` : f.externa ? '<span class="etq">de fora</span>' : ''}` : '<span class="dica">Clique numa foto do chat, cole uma de fora (Ctrl+V) ou use a tesoura para recortar</span>'}
           ${p.busy ? '<div class="ocupado">Abrindo a foto…</div>' : ''}
         </div>
         ${emJuntos() && n === 2 ? `<div class="jq">${['1f2v', '1v2f', '2f'].map(q => BT('', 'data-jq="' + q + '"', NOMEJQ[q], jq === q)).join('')}</div>` : ''}
@@ -2423,6 +2533,13 @@ const chrome = (() => {
     if (ev.clipboardData.getData('text/plain') && sombra.contains(alvo) && alvo.matches('input, textarea')) return;
     ev.preventDefault(); ev.stopImmediatePropagation();   // a foto é para o Estúdio: não pode cair na caixa de mensagem da Leona
     porFotoDeFora(f);
+  }, true);
+  window.addEventListener('keydown', ev => {   // como no Photoshop: [ e ] mudam o tamanho do pincel; Ctrl+Z desfaz
+    if (!ed || !ed.borrando || !$('#veu').classList.contains('on')) return;
+    const z = (ev.ctrlKey || ev.metaKey) && /^z$/i.test(ev.key);
+    if (!z && ev.key !== '[' && ev.key !== ']') return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    if (z) acaoEditor('desfazer'); else mudarPincel(pincel + (ev.key === ']' ? 10 : -10));
   }, true);
   $('#veu').addEventListener('dragover', ev => { if (noMenu() && [...((ev.dataTransfer || {}).types || [])].includes('Files')) ev.preventDefault(); });
   $('#veu').addEventListener('drop', ev => {
