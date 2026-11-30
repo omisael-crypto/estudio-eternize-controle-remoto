@@ -2,7 +2,7 @@
 // @name         Estúdio Eternize (completo)
 // @namespace    eternize.estudio.completo
 // @icon         https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/icone.png
-// @version      0.17.43
+// @version      0.17.44
 // @description  Mostra as fotos que o cliente enviou no chat da Leona, separa por pessoa e manda para o Estúdio Eternize.
 // @updateURL    https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/estudio-completo.user.js
 // @downloadURL  https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/estudio-completo.user.js
@@ -22,10 +22,10 @@
 // @connect      raw.githubusercontent.com
 // ==/UserScript==
 
-// Estúdio Eternize — controle remoto, versão 0.17.43 (gerado por leona/gerar.py)
+// Estúdio Eternize — controle remoto, versão 0.17.44 (gerado por leona/gerar.py)
 (function () {
 'use strict';
-const VERSAO_SCRIPT = '0.17.43';
+const VERSAO_SCRIPT = '0.17.44';
 // Faz o código da extensão (content.js) rodar no Tampermonkey: cria um "chrome" de mentira com as mesmas funções
 // (guardar dados, falar com o Estúdio deste computador). O código do menu é o MESMO da extensão.
 const chrome = (() => {
@@ -536,6 +536,8 @@ const chrome = (() => {
     .col>.pop{grid-row:2;align-self:end;z-index:4;display:flex;flex-direction:column;gap:8px;margin:6px;padding:10px;background:#17181f;border:1px solid #2a2c35;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.6);max-height:calc(100% - 12px);overflow:auto}.col>.pop[hidden]{display:none}.pop>*{flex:none}
     .col:nth-child(1)>.pop{grid-column:1}.col:nth-child(2)>.pop{grid-column:2}.col:nth-child(3)>.pop{grid-column:3}
     .jqs-l:empty,.aj:empty{display:none}
+    .pop:not(.comcorr)>.aj,.pop:not(.comcorr)>.cor{display:none}
+    .mopc{display:flex;flex-direction:column;gap:6px;border-top:1px solid #2a2c35;padding-top:10px}.mopc label{font-size:12px;color:#9aa0b2}.mopc input{width:100%;box-sizing:border-box;height:36px;padding:0 10px;background:#16161a;border:1px solid #2a2c35;border-radius:8px;color:#ececf0;font:inherit;font-size:13px}
     .col>.r3{flex-direction:row}.col>.r3>#r-mais{flex:1}
     .abre svg{transition:transform .5s ease}.abre:hover svg{transform:rotate(-90deg)}.abre[aria-expanded="true"] svg{transform:rotate(-360deg)}.abre[aria-expanded="true"]{border-color:#4c8dff;color:#4c8dff}
     .r3{display:flex;flex-direction:column;gap:8px}.r3>.gr{flex:none}.r3>.gr[hidden]{display:none}
@@ -554,7 +556,7 @@ const chrome = (() => {
     .mop button.o.on{background:#4c8dff;border-color:#4c8dff;color:#fff;font-weight:700}
     .mop button.o.oc{visibility:hidden}
     .mop button.o svg{width:15px;height:15px;flex:none;transition:transform .25s ease}.mop button.o:hover:not([disabled]) svg{transform:scale(1.2) rotate(-6deg)}.mop button.o.on svg{animation:mopula .35s ease}@keyframes mopula{50%{transform:scale(1.35)}}
-    .mop:not(.varias) button.o{height:34px;font-size:13px}.mop:not(.varias) .mopf{height:min(280px,34vh)}
+    .mop:not(.varias) button.o{height:34px;font-size:13px}.mop:not(.varias) .mopf{height:clamp(110px,calc(92vh - 430px),280px)}.mopg{scrollbar-width:thin;scrollbar-color:#3a3d4a transparent}
     .mop.varias button.o:has(svg+span):not([data-m="f"]):not([data-m="v"]){flex-direction:column;gap:2px;height:40px;font-size:10px;overflow:hidden}.mop.varias .mopr.junto button.o span{display:none}.mop.varias .mopl.c3 button.o{height:40px}
     .mopr{display:flex;flex-direction:column;gap:6px}.mopr.junto{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.mopr.junto>.mopl{display:contents}
     .mopj{display:flex;flex-direction:column;gap:6px}.mopj .j3l{display:grid;grid-template-columns:90px 1fr 1fr;gap:4px;align-items:center;font-size:12px;color:#9aa0b2}
@@ -1750,7 +1752,7 @@ const chrome = (() => {
     const caso = () => aniversario ? base.caso : juntosPed ? jqm : casoDas(lista.map(q => q.viva ? 'v' : 'f'));
     const d = document.createElement('div'); d.className = 'mpd'; d.id = 'mopd';
     ($('#veu') || document.body).appendChild(d);
-    let aviso = '', ocupadoMais = false;
+    let aviso = '', ocupadoMais = false, corr = ($('#r-aj') || {}).value || '';
     const BO = (a, i, txt, on, extra, titulo) => `<button class="o${on ? ' on' : ''}${extra || ''}" data-m="${a}" data-i="${i}" title="${titulo}" aria-label="${titulo}" aria-pressed="${!!on}">${txt}${/^<svg[\s\S]*<\/svg>$/.test(txt) ? '<span>' + (a === 'flip' ? 'Espelhar' : titulo) + '</span>' : ''}</button>`;
     const cartao = (q, i) => {
       const some = q.animal || q.bebe ? ' oc' : '', todasF = lista.every(x => !x.viva);
@@ -1770,8 +1772,11 @@ const chrome = (() => {
           ? ['Da esquerda', 'Do meio', 'Da direita'].map((nm, k) => `<div class="j3l"><span>${nm}</span>${BO('j3f', k, IM.fal + 'Faleceu', letrasDe(jqm)[k] === 'f', '', nm + ': faleceu')}${BO('j3v', k, IM.viva + 'Viva', letrasDe(jqm)[k] === 'v', '', nm + ': está viva')}</div>`).join('')
           : `<div class="mopl c1">${['1f2v', '1v2f', '2f'].map((q, k) => BO('jq', k, NOMEJQ[q], jqm === q, '', NOMEJQ[q])).join('')}</div>`}</div>` : ''}
         <div class="lin2"><button class="gr" data-m="direto" ${c && !ocupadoMais ? '' : 'disabled'}>${autoEnvio ? 'Gerar homenagem e enviar' : 'Gerar homenagem'}</button><button class="gr sec" data-m="previa" ${c && !ocupadoMais ? '' : 'disabled'}>${autoEnvio ? 'Só a prévia e enviar' : 'Só a prévia'}</button></div>
+        <div class="mopc"><label for="mop-aj">Corrigir o prompt (vídeo da mesma prévia)</label><input id="mop-aj" maxlength="300" placeholder="Ex.: a pessoa do meio não deve subir a escada" value="${esc(corr).replace(/"/g, '&quot;')}">
+        <div class="lin2"><button class="gr" data-m="corrige">Gerar vídeo corrigido</button><button class="gr sec" data-m="cola">Colar meu prompt</button></div></div>
         <div class="stt ${aviso || !c ? 'bad' : ''}">${esc(aviso || (c ? '' : 'Marque pelo menos uma pessoa que faleceu.'))}</div></div>`;
       d.querySelector('.mopg').scrollTop = rol;
+      d.querySelector('#mop-aj').oninput = e => { corr = e.target.value; };
     };
     const fala = (t, ruim) => { const m = d.querySelector('.stt'); if (m) { m.textContent = t; m.className = 'stt' + (ruim ? ' bad' : ''); } };
     const montar = async direto => {
@@ -1809,6 +1814,11 @@ const chrome = (() => {
       const a = b.dataset.m, i = +b.dataset.i, q = lista[i];
       if (a === 'fechar') return fecharMais();
       if (a === 'direto' || a === 'previa') return montar(a === 'direto');
+      if (a === 'corrige' || a === 'cola') {   // usa os mesmos botões da coluna 1; a resposta aparece lá
+        if (a === 'corrige' && !corr.trim()) return fala('Escreva a correção do prompt: o que deu errado no vídeo.', true);
+        const campo = $('#r-aj'), bt = $(a === 'corrige' ? '#r-corrige' : '#r-cola'); if (!campo || !bt) return;
+        campo.value = corr; fecharMais(); return bt.click();
+      }
       aviso = '';
       if (a === 'mv') { const j = i + +b.dataset.d; if (!lista[j]) return; [lista[i], lista[j]] = [lista[j], lista[i]]; }
       else if (a === 'flip') q.flip = !q.flip;
@@ -2072,7 +2082,7 @@ const chrome = (() => {
         }
         if (!direto) { $('#e-video').disabled = true; $('#f-video').disabled = true; $('#b-video').disabled = true; }
         $('#erro').innerHTML = erro ? `<div class="erro">${esc(erro)}</div>` : '';
-        $('#dicaenv').textContent = (autoDe === 'previa' && !ent.previa) ? 'Envio automático ligado: a prévia vai ao cliente sozinha quando ficar pronta.' : (pronta || videoPronto) ? (videoPronto ? 'Confira o vídeo. Se ficou certo, clique em Enviar vídeo ao cliente; se algo deu errado, escreva a correção em "Corrigir o prompt" e gere um vídeo novo.' : autoEnviar ? 'Ao clicar em Enviar, o arquivo vai direto para o chat de origem, mesmo que você esteja em outro.' : 'O arquivo é colocado no chat de origem; você confere e aperta enviar.') : '';
+        $('#dicaenv').textContent = (autoDe === 'previa' && !ent.previa) ? 'Envio automático ligado: a prévia vai ao cliente sozinha quando ficar pronta.' : (pronta || videoPronto) ? (videoPronto ? 'Confira o vídeo. Se ficou certo, clique em Enviar vídeo ao cliente; se algo deu errado, escreva a correção em "Mais opções" e gere um vídeo novo.' : autoEnviar ? 'Ao clicar em Enviar, o arquivo vai direto para o chat de origem, mesmo que você esteja em outro.' : 'O arquivo é colocado no chat de origem; você confere e aperta enviar.') : '';
         mostrarMsg();
       };
       ultimaPintura();
@@ -2116,7 +2126,7 @@ const chrome = (() => {
       const m = $('#r-msg'); m.className = 'stt'; m.textContent = '';
       if (chatAtual().id !== chatId) { m.className = 'stt bad'; m.textContent = 'Abra o chat #' + chatId + ' para refazer.'; return; }
       let g; try { const k = 'ped_' + id; g = (await chrome.storage.local.get(k))[k]; } catch (e) {}
-      if (!g || !(g.pessoas || []).length) { m.className = 'stt bad'; m.textContent = 'Este pedido é antigo: use "Nova homenagem neste chat".'; return; }
+      if (!g || !(g.pessoas || []).length) { m.className = 'stt bad'; m.textContent = 'Este pedido é antigo: para mudar as marcações use "Nova homenagem neste chat".'; const p = $('[data-pop="1"]'); if (p) { p.classList.add('comcorr'); poeRef('1', true); } return; }   // sem a janela, a correção aparece na coluna
       const casoTela = jqRef && (g.juntos || (/^3-/.test(jqRef) && /^3-/.test(g.caso || ''))) ? jqRef : '';
       const thumbs = (g.pessoas || []).map((q, k) => previas[id]['orig' + k] || '');
       await maisOpcoes(g, casoTela, thumbs, async (ped, direto) => {
