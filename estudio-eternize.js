@@ -1,7 +1,7 @@
-// Estúdio Eternize — controle remoto, versão 0.17.40 (gerado por leona/gerar.py)
+// Estúdio Eternize — controle remoto, versão 0.17.41 (gerado por leona/gerar.py)
 (function () {
 'use strict';
-const VERSAO_SCRIPT = '0.17.40';
+const VERSAO_SCRIPT = '0.17.41';
 // Faz o código da extensão (content.js) rodar no Tampermonkey: cria um "chrome" de mentira com as mesmas funções
 // (guardar dados, falar com o Estúdio deste computador). O código do menu é o MESMO da extensão.
 const chrome = (() => {
@@ -536,6 +536,12 @@ const chrome = (() => {
     .cartao img,.cartao video{max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain;display:block;background:#000}
     .cartao .orig{display:flex;gap:6px;width:100%;height:100%;padding:6px;box-sizing:border-box;background:#000}
     .cartao .orig img{flex:1;min-width:0;border-radius:4px}
+    .cartao .player{position:relative;height:100%;max-width:100%;aspect-ratio:9/16}
+    .cartao .pbar{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:2px;padding:14px 4px 4px;background:linear-gradient(to top,rgba(0,0,0,.72),rgba(0,0,0,0))}
+    .cartao .pbar button,.cartao .pltela{flex:none;width:30px;height:30px;min-width:0;padding:0;margin:0;border:0;background:transparent;color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;border-radius:50%;font:700 .78rem system-ui,sans-serif}
+    .cartao .pbar button:hover,.cartao .pltela:hover{background:rgba(255,255,255,.18)}
+    .cartao .pbar input{flex:1;min-width:0;width:auto;height:4px;margin:0 4px;padding:0;accent-color:#fff;cursor:pointer}
+    .cartao .pltela{position:absolute;top:6px;right:6px;width:28px;height:28px;background:rgba(0,0,0,.4)}
     .espera{display:flex;flex-direction:column;align-items:center;gap:12px;color:#8e8e9a;font-size:.9rem;text-align:center;padding:20px}
     .espera .gira{width:34px;height:34px;border-radius:50%;border:3px solid #4c8dff;border-top-color:transparent;animation:giro 1s linear infinite}
     .espera b{color:#ececf0;font-size:1.3rem;font-variant-numeric:tabular-nums}
@@ -1890,6 +1896,29 @@ const chrome = (() => {
       if (previas[id][ch] === '') { const n2 = (previas[id]['n_' + ch] = (previas[id]['n_' + ch] || 0) + 1); if (n2 < 40) setTimeout(() => { if (previas[id] && previas[id][ch] === '') delete previas[id][ch]; }, 4000); }   // falhou: tenta de novo a cada 4 s (antes ficava "Abrindo…" para sempre)
       ultimaPintura && ultimaPintura();
     };
+    const vsvg = d => '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+    const VIC = {   // os mesmos desenhos do player do Estúdio
+      play: vsvg('<path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/>'), pause: vsvg('<path d="M6 5h4v14H6zM14 5h4v14h-4z" fill="currentColor" stroke="none"/>'),
+      mudo: vsvg('<path d="M11 5 6 9H2v6h4l5 4zM22 9l-6 6M16 9l6 6"/>'), som: vsvg('<path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>'),
+      tela: vsvg('<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>'),
+    };
+    const ligaPlayer = () => {   // barra igual à do Estúdio: pausa, posição, 1x/2x (a escolha fica guardada), som e tela cheia
+      const v = $('#im-video'), bp = $('#v-play'); if (!v || !bp) return;
+      const bv = $('#v-vel'), bs = $('#v-som'), r = $('#v-seek');
+      let vel = 1; try { vel = localStorage.getItem('est_vel') === '2' ? 2 : 1; } catch (e) {}
+      v.muted = true; v.defaultPlaybackRate = v.playbackRate = vel;
+      const atualiza = () => { bp.innerHTML = v.paused ? VIC.play : VIC.pause; bs.innerHTML = v.muted ? VIC.mudo : VIC.som; bv.textContent = v.playbackRate === 2 ? '2x' : '1x'; };
+      v.onplay = v.onpause = v.onvolumechange = v.onratechange = v.onloadedmetadata = atualiza;
+      let arrastando = false; r.onpointerdown = () => { arrastando = true; }; r.onpointerup = r.onpointercancel = r.onchange = () => { arrastando = false; };   // arrastando a bolinha, o vídeo não a puxa de volta
+      v.ontimeupdate = () => { if (v.duration && !arrastando) r.value = Math.round(v.currentTime / v.duration * 1000); };
+      r.oninput = () => { if (v.duration) v.currentTime = r.value / 1000 * v.duration; };
+      bp.onclick = v.onclick = () => { if (v.paused) v.play(); else v.pause(); };
+      bs.onclick = () => { v.muted = !v.muted; };
+      bv.onclick = () => { const x = v.playbackRate === 2 ? 1 : 2; v.defaultPlaybackRate = v.playbackRate = x; try { localStorage.setItem('est_vel', String(x)); } catch (e) {} };
+      v.onfullscreenchange = () => { v.controls = v.getRootNode().fullscreenElement === v; };   // em tela cheia a barra de cima some: usa a do navegador
+      $('#v-tela').onclick = () => tela(null, '#im-video');
+      atualiza();
+    };
     const tela = (el, id2) => { const e = $(id2); if (e && e.requestFullscreen) e.requestFullscreen().catch(() => {}); };
     const pinta = async () => {
       let r;
@@ -1986,11 +2015,12 @@ const chrome = (() => {
           const uv = previas[id].video;
           const sigV = videoPronto ? 'vid|' + uv : ve;
           if (cv.dataset.sig !== sigV) { cv.dataset.sig = sigV;
-            cv.innerHTML = videoPronto && uv ? `<video id="im-video" src="${uv}" controls muted loop playsinline autoplay></video>`
+            cv.innerHTML = videoPronto && uv ? `<div class="player"><video id="im-video" src="${uv}" muted loop playsinline autoplay></video><button type="button" class="pltela" id="v-tela" title="Tela cheia" aria-label="Tela cheia">${VIC.tela}</button><div class="pbar"><button type="button" id="v-play" title="Pausar ou tocar" aria-label="Pausar ou tocar">${VIC.pause}</button><input type="range" id="v-seek" min="0" max="1000" value="0" step="1" aria-label="Posição do vídeo"><button type="button" id="v-vel" title="Velocidade (1x / 2x)" aria-label="Velocidade">1x</button><button type="button" id="v-som" title="Ligar ou desligar o som" aria-label="Som">${VIC.mudo}</button></div></div>`
               : videoPronto ? '<div class="espera">Abrindo o vídeo…</div>'
               : ve === 'erro' ? '<div class="espera erro">O vídeo deu erro.</div>'
               : ve === 'agora' ? `<div class="espera"><i class="gira"></i><b>${cron('video', d.video.inicio)}</b>Gerando o vídeo…</div>`
-              : '<div class="espera">O vídeo começa quando a prévia ficar pronta.</div>'; }
+              : '<div class="espera">O vídeo começa quando a prévia ficar pronta.</div>';
+            ligaPlayer(); }
           if (ve === 'agora') { const tb = cv.querySelector('.espera b'); const t = cron('video', d.video.inicio); if (tb && tb.textContent !== t) tb.textContent = t; }
           $('#e-video').disabled = !videoPronto; $('#f-video').disabled = !(videoPronto && uv); $('#b-video').disabled = !videoPronto;
           $('#e-video').textContent = ent.video ? 'Enviar o vídeo de novo' : 'Enviar vídeo ao cliente';
