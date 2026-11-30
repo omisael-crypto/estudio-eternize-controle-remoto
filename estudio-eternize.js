@@ -1,7 +1,7 @@
-// Estúdio Eternize — controle remoto, versão 0.17.47 (gerado por leona/gerar.py)
+// Estúdio Eternize — controle remoto, versão 0.17.48 (gerado por leona/gerar.py)
 (function () {
 'use strict';
-const VERSAO_SCRIPT = '0.17.47';
+const VERSAO_SCRIPT = '0.17.48';
 // Faz o código da extensão (content.js) rodar no Tampermonkey: cria um "chrome" de mentira com as mesmas funções
 // (guardar dados, falar com o Estúdio deste computador). O código do menu é o MESMO da extensão.
 const chrome = (() => {
@@ -195,6 +195,7 @@ const chrome = (() => {
   const janelaPagina = (typeof unsafeWindow !== 'undefined' && unsafeWindow) || window;
   const ico = (d, t = 16) => '<svg class="ico" width="' + t + '" height="' + t + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
   const IC = {
+    fora: ico('<path class="sobe" d="M12 15V4M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>'),
     tesoura: ico('<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>'),
     girarEsq: ico('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>'),
     girarDir: ico('<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>'),
@@ -317,9 +318,16 @@ const chrome = (() => {
     });
     return m;
   }
+  // foto de fora (colada, arrastada ou escolhida no computador): entra na lista deste contato, com número negativo para não bater com as do chat
+  const externas = new Map();   // chat -> [{ id, src: 'data:image/jpeg;…', externa: true }]
+  function guardarExterna(ch, src) {
+    const l = externas.get(ch) || []; let f = l.find(x => x.src === src);
+    if (!f) { f = { id: -(l.length + 1), src, externa: true }; l.push(f); externas.set(ch, l); }
+    return f;
+  }
   function lerFotos() {
     const m = lembrar();
-    return m ? m.lista.slice() : [];
+    return (m ? m.lista.slice() : []).concat(externas.get(chatAtual().id) || []);
   }
   function rolagemDoChat() {
     const msg = document.querySelector('[data-message-id]'); if (!msg) return null;
@@ -385,6 +393,8 @@ const chrome = (() => {
     .acs{position:absolute;top:6px;right:6px;display:flex;gap:4px;z-index:2}
     .acs button{width:28px;height:28px;border-radius:8px;border:1px solid #2a2c35;background:#191a20;color:#c9cdda;cursor:pointer;line-height:1;font-size:14px}
     .acs button:hover{border-color:#4c8dff;color:#fff}
+    .acs button:hover .sobe{animation:sobe .7s ease infinite}@keyframes sobe{50%{transform:translateY(-3px)}}
+    .foto .fora{position:absolute;left:4px;top:4px;background:rgba(0,0,0,.7);color:#fff;font-size:10px;font-weight:700;padding:1px 6px;border-radius:6px}
     .etq{position:absolute;left:12px;top:30px;background:#4c8dff;color:#fff;border-radius:6px;font-size:10px;font-weight:700;padding:1px 6px}
     .ocupado{color:#8b90a0;font-size:12px;padding:6px 0;text-align:center}
     /* barra de rolagem escura e fina, no estilo da Leona */
@@ -515,33 +525,60 @@ const chrome = (() => {
     .col:nth-child(1)>.pop{grid-column:1}.col:nth-child(2)>.pop{grid-column:2}.col:nth-child(3)>.pop{grid-column:3}
     .jqs-l:empty,.aj:empty{display:none}
     .dh .chv.auto{margin:0 0 0 auto;white-space:nowrap}.dh .chv.auto+.bt{margin-left:0}
-    .mop .mopc .gr{font-size:13px}
     .pop:not(.comcorr)>.aj,.pop:not(.comcorr)>.cor{display:none}
-    .mopc{display:flex;flex-direction:column;gap:6px;border-top:1px solid #2a2c35;padding-top:10px}.mopc label{font-size:12px;color:#9aa0b2}.mopc input{width:100%;box-sizing:border-box;height:36px;padding:0 10px;background:#16161a;border:1px solid #2a2c35;border-radius:8px;color:#ececf0;font:inherit;font-size:13px}
     .col>.r3{flex-direction:row}.col>.r3>#r-mais{flex:1}
     .abre svg{transition:transform .5s ease}.abre:hover svg{transform:rotate(-90deg)}.abre[aria-expanded="true"] svg{transform:rotate(-360deg)}.abre[aria-expanded="true"]{border-color:#4c8dff;color:#4c8dff}
     .r3{display:flex;flex-direction:column;gap:8px}.r3>.gr{flex:none}.r3>.gr[hidden]{display:none}
-    /* "Mais opções": a janelinha com o menu de cada pessoa (igual ao "Original e refazer" do Estúdio) */
-    .mop{background:#17181f;border:1px solid #2a2c35;border-radius:12px;padding:14px;max-width:100%;max-height:92vh;display:flex;flex-direction:column;gap:10px;color:#e6e8f0}
-    .mop h3{margin:0;font-size:15px;display:flex;align-items:center;justify-content:space-between;gap:10px}
-    .mop .x{width:30px;height:30px;padding:0;border:1px solid #2a2c35;background:#1d1f27;color:#ececf0;border-radius:8px;cursor:pointer;display:grid;place-items:center}
-    .mopg{display:grid;gap:8px;overflow:auto;min-height:0;justify-content:center}
-    .mopp{display:flex;flex-direction:column;gap:6px;min-width:0;padding:8px;border:1px solid #2a2a31;border-radius:8px;background:#16161a}
+    /* "Mais opções": abre no lugar das três colunas (nada flutua nem escurece a tela); "Voltar" devolve */
+    .andam.vendo-mais>.dh,.andam.vendo-mais>.cols,.andam.vendo-mais>.gdet,.andam.vendo-mais>.rodape{display:none}
+    .mops{flex:1;min-height:0;display:flex;flex-direction:column;gap:14px;container:mops/inline-size;color:#e6e8f0}
+    .mops-top{flex:none;display:flex;align-items:center;gap:14px;min-width:0}
+    .mops-top h3{margin:0;font-size:1.05rem;font-weight:700;color:#ececf0;white-space:nowrap}
+    .mops-top small{min-width:0;color:#8e8e9a;font-size:.82rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .mops-voltar{flex:none;height:32px;display:flex;align-items:center;gap:6px;padding:0 14px 0 10px;border:1px solid #2a2a31;background:#1d1d22;color:#ececf0;border-radius:8px;font-weight:600;font-size:.82rem;cursor:pointer}
+    .mops-voltar:hover{border-color:#4c8dff}.mops-voltar svg{transition:transform .25s ease}.mops-voltar:hover svg{transform:translateX(-3px)}
+    .mops-corpo{flex:1;min-height:0;max-height:620px;display:flex;gap:16px;overflow:auto;scrollbar-width:thin;scrollbar-color:#3a3d4a transparent}
+    .mops-gente{flex:1;min-width:0;display:grid;gap:8px;grid-auto-rows:minmax(min-content,1fr)}
+    .mops-acoes{flex:none;width:260px;display:flex;flex-direction:column;gap:8px}
+    .mops-corpo.so .mops-acoes{width:min(340px,56%)}
+    .mopp{display:flex;flex-direction:column;gap:6px;min-width:0;padding:8px;border:1px solid #2a2a31;border-radius:10px;background:#16161a;container:mopp/inline-size}
     .mopp small{color:#9a9aa6;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:14px}
-    .mopf{position:relative;height:110px;background:#000;border-radius:6px;overflow:hidden;flex:none}
+    .mopf{position:relative;flex:1;min-height:70px;background:#0f1015;border-radius:8px;overflow:hidden}
     .mopf img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.mopf img.esp{transform:scaleX(-1)}
-    .mopl{display:grid;gap:4px}.mopl.c1{grid-template-columns:1fr}.mopl.c2{grid-template-columns:repeat(2,minmax(0,1fr))}.mopl.c3{grid-template-columns:repeat(3,minmax(0,1fr))}.mopl.some{visibility:hidden}
-    .mop button.o{display:flex;align-items:center;justify-content:center;gap:5px;height:28px;padding:0 4px;border:1px solid #2a2c35;background:#1d1f27;color:#9aa0b2;border-radius:6px;cursor:pointer;font-size:12px;white-space:nowrap}
-    .mop button.o:hover:not([disabled]){border-color:#4c8dff;color:#ececf0}.mop button.o[disabled]{opacity:.3;cursor:default}
-    .mop button.o.on{background:#4c8dff;border-color:#4c8dff;color:#fff;font-weight:700}
-    .mop button.o.oc{visibility:hidden}
-    .mop button.o svg{width:15px;height:15px;flex:none;transition:transform .25s ease}.mop button.o:hover:not([disabled]) svg{transform:scale(1.2) rotate(-6deg)}.mop button.o.on svg{animation:mopula .35s ease}@keyframes mopula{50%{transform:scale(1.35)}}
-    .mop:not(.varias) button.o{height:34px;font-size:13px}.mop:not(.varias) .mopf{height:clamp(110px,calc(92vh - 540px),280px)}.mopg{scrollbar-width:thin;scrollbar-color:#3a3d4a transparent}
-    .mop.varias button.o:has(svg+span):not([data-m="f"]):not([data-m="v"]){flex-direction:column;gap:2px;height:40px;font-size:10px;overflow:hidden}.mop.varias .mopr.junto button.o span{display:none}.mop.varias .mopl.c3 button.o{height:40px}
-    .mopr{display:flex;flex-direction:column;gap:6px}.mopr.junto{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.mopr.junto>.mopl{display:contents}
-    .mopj{display:flex;flex-direction:column;gap:6px}.mopj .j3l{display:grid;grid-template-columns:90px 1fr 1fr;gap:4px;align-items:center;font-size:12px;color:#9aa0b2}
-    .mop .lin2 .gr{height:38px;font-size:.88rem}
-    .mop .stt{min-height:0}.mop .stt:empty{display:none}
+    .mopt{margin:0;font-size:12px;color:#9a9aa6}
+    .mopl,.mopm{flex:none;display:grid;gap:4px;grid-template-columns:repeat(2,minmax(0,1fr))}
+    .mopl.c1{grid-template-columns:1fr}.mopl.mv{grid-template-columns:30px minmax(0,1fr) 30px}.mopl.some{visibility:hidden}
+    .mopm.tres{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+    .mops button.o{display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;height:30px;padding:0 3px;border:1px solid #2a2c35;background:#1d1f27;color:#c9cdda;border-radius:8px;cursor:pointer;font:inherit;font-size:12px;white-space:nowrap}
+    .mops .mopm button.o{flex-direction:column;gap:3px;height:44px;font-size:11px}
+    .mops .mopm.tres button.o{height:54px;font-size:12px}
+    .mops button.o:hover:not([disabled]){border-color:#4c8dff;color:#ececf0}.mops button.o[disabled]{opacity:.3;cursor:default}
+    .mops button.o.on{background:#4c8dff;border-color:#4c8dff;color:#fff;font-weight:700}
+    .mops button.o.oc{visibility:hidden}
+    .mops button.o svg{width:16px;height:16px;flex:none;transition:transform .25s ease}.mops button.o:hover:not([disabled]) svg{transform:scale(1.2) rotate(-6deg)}.mops button.o.on svg{animation:mopula .35s ease}@keyframes mopula{50%{transform:scale(1.35)}}
+    .mops button.o.mopesp{position:absolute;right:8px;bottom:8px;padding:0 10px;background:rgba(29,31,39,.92)}.mops button.o.mopesp.on{background:#4c8dff}
+    .mops-gerar{flex:none;display:flex;flex-direction:column;gap:8px}
+    .mops .gr{flex:none;height:40px;padding:0 8px;font-size:.9rem}
+    .mops-video{flex:1;display:flex;flex-direction:column;gap:8px;margin-top:4px;padding-top:12px;border-top:1px solid #2a2c35}
+    .mops-video label{font-size:12px;color:#9a9aa6}
+    .mops-video textarea{flex:1;min-height:52px;width:100%;box-sizing:border-box;resize:none;border:1px solid #2a2c35;background:#16161a;color:#ececf0;border-radius:8px;padding:8px 10px;font:inherit;font-size:13px;outline:none}
+    .mops-video textarea:focus{border-color:#4c8dff}
+    .mops-dois{flex:none;display:flex;flex-wrap:wrap;gap:8px}.mops .mops-dois .gr{flex:1 1 130px;height:36px;font-size:.82rem}
+    .mopj{flex:none;display:flex;flex-direction:column;gap:6px}.mopj .j3l{display:grid;grid-template-columns:90px 1fr 1fr;gap:4px;align-items:center;font-size:12px;color:#9aa0b2}
+    .mops .stt{flex:none;min-height:0}.mops .stt:empty{display:none}
+    /* cartão de pessoa largo: 3 opções por linha; estreito: sem o nome ao lado dos desenhos */
+    @container mopp (min-width:190px){.mopm{grid-template-columns:repeat(3,minmax(0,1fr))}}
+    @container mopp (max-width:150px){.mopl.mv span,.mopl.fv svg{display:none}.mops .mopm button.o{font-size:10px}}
+    /* 5 a 8 pessoas: duas linhas, opções só com o desenho (o nome aparece ao passar o mouse) */
+    .mops-corpo.muitas .mopp{gap:4px;padding:6px}.mops-corpo.muitas .mopf{min-height:60px}
+    .mops-corpo.muitas .mopm{grid-template-columns:repeat(3,minmax(0,1fr))}.mops .mops-corpo.muitas .mopm button.o{height:28px}
+    .mops-corpo.muitas .mopm span,.mops-corpo.muitas .mopl.mv span,.mops-corpo.muitas .mopl.fv svg{display:none}
+    .mops-corpo.muitas .mopl.mv{grid-template-columns:26px minmax(0,1fr) 26px}
+    /* sem largura para tudo lado a lado: os botões de gerar e o vídeo vão para baixo das pessoas */
+    @container mops (max-width:600px){.mops-corpo.n2{flex-direction:column}.mops-corpo.n2 .mops-acoes{width:auto}.mops-corpo.n2 .mops-gerar{flex-direction:row}.mops-corpo.n2 .mops-gerar .gr{flex:1}.mops-corpo.n2 .mops-video{flex:none}.mops-corpo.n2 .mops-video textarea{flex:none;height:52px}}
+    @container mops (max-width:780px){.mops-corpo.n3{flex-direction:column}.mops-corpo.n3 .mops-acoes{width:auto}.mops-corpo.n3 .mops-gerar{flex-direction:row}.mops-corpo.n3 .mops-gerar .gr{flex:1}.mops-corpo.n3 .mops-video{flex:none}.mops-corpo.n3 .mops-video textarea{flex:none;height:52px}}
+    @container mops (max-width:940px){.mops-corpo.n4{flex-direction:column}.mops-corpo.n4 .mops-acoes{width:auto}.mops-corpo.n4 .mops-gerar{flex-direction:row}.mops-corpo.n4 .mops-gerar .gr{flex:1}.mops-corpo.n4 .mops-video{flex:none}.mops-corpo.n4 .mops-video textarea{flex:none;height:52px}}
+    @container mops (max-width:719px){.mops-corpo.muitas{flex-direction:column}.mops-corpo.muitas .mops-acoes{width:auto}.mops-corpo.muitas .mops-gerar{flex-direction:row}.mops-corpo.muitas .mops-gerar .gr{flex:1}.mops-corpo.muitas .mops-video{flex:none}.mops-corpo.muitas .mops-video textarea{flex:none;height:52px}}
     .aj{display:flex;flex-direction:column;gap:5px;margin:0}.aj label{margin:0;font-size:.78rem;font-weight:600;color:#9a9aa6}
     .aj input{height:40px;box-sizing:border-box;border:1px solid #2a2a31;background:#16161a;color:#ececf0;border-radius:8px;padding:0 12px;font-size:.88rem;outline:none}.aj input:focus{border-color:#4c8dff}
     .stt{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}
@@ -890,14 +927,18 @@ const chrome = (() => {
     if (emJuntos()) {
       const p = pessoas[0];
       return { origem: 'leona', chat: chatPainel.id ? chatPainel : chatAtual(), caso: jq, juntos: true,
-        pessoas: [{ n: 1, vivo: false, fotos: [fotosSel.find(f => f.id === p.foto).src], ...(p.editada ? { imagem: { tipo: 'image/jpeg', b64: p.editada.b64 } } : {}) }],
+        pessoas: [{ n: 1, vivo: false, ...origemDe(p) }],
         opcoes: { ajuste: ajuste.trim(), direto } };
     }
     return {
       origem: 'leona', chat: chatPainel.id ? chatPainel : chatAtual(), caso: casoDe(),
-      pessoas: pessoas.map((p, i) => ({ n: i + 1, vivo: p.vivo, fotos: [fotosSel.find(f => f.id === p.foto).src], ...(p.editada ? { imagem: { tipo: 'image/jpeg', b64: p.editada.b64 } } : {}) })),
+      pessoas: pessoas.map((p, i) => ({ n: i + 1, vivo: p.vivo, ...origemDe(p) })),
       opcoes: { semcamisa: idx('semcamisa'), calca: idx('calca'), vestido: idx('vestido'), animal: idx('animal'), bebe: idx('bebe'), crianca: idx('crianca'), chegada, ajuste: ajuste.trim(), direto },
     };
+  }
+  function origemDe(p) {   // de onde vem a foto desta pessoa: endereço do chat, ou a própria imagem (recortada ou de fora)
+    const f = fotosSel.find(x => x.id === p.foto), b64 = p.editada ? p.editada.b64 : f.externa ? f.src.slice(f.src.indexOf(',') + 1) : '';
+    return { fotos: f.externa ? [] : [f.src], ...(b64 ? { imagem: { tipo: 'image/jpeg', b64 } } : {}) };
   }
   function problema() {
     if (!casoDe()) return n === 1 ? '' : 'Todas estão marcadas como vivas. A homenagem precisa de pelo menos uma pessoa que faleceu.';
@@ -938,8 +979,8 @@ const chrome = (() => {
   function carregarOriginal(src) {
     if (!origens.has(src)) {
       origens.set(src, (async () => {
-        let r = await chrome.runtime.sendMessage({ tipo: 'baixar', url: src }).catch(() => null);
-        let url = r && r.ok ? 'data:' + r.mime + ';base64,' + r.b64 : '';
+        let r = /^data:/.test(src) ? null : await chrome.runtime.sendMessage({ tipo: 'baixar', url: src }).catch(() => null);
+        let url = /^data:/.test(src) ? src : r && r.ok ? 'data:' + r.mime + ';base64,' + r.b64 : '';
         if (!url) {   // plano B: a própria página (só funciona se o servidor das fotos liberar)
           const resp = await fetch(src);
           if (!resp.ok) throw new Error('Não consegui abrir a foto (' + resp.status + ').');
@@ -1115,8 +1156,8 @@ const chrome = (() => {
       return `<div class="pes">
         <div class="slot ${i === ativa ? 'ativa' : ''} ${f ? 'cheio' : ''}" data-slot="${i}">
           <b>${emJuntos() ? (n === 3 ? 'Foto com as três pessoas' : 'Foto com as duas pessoas') : 'P' + (i + 1)}</b>
-          <div class="acs"><button data-edit="${i}" title="Recortar esta pessoa de uma foto do cliente" aria-label="Recortar">${IC.tesoura}</button>${f ? `<button data-lim="${i}" title="Tirar a foto" aria-label="Tirar a foto">${IC.fechar}</button>` : ''}</div>
-          ${f ? `<img src="${esc(p.editada ? p.editada.thumb : f.src)}">${p.editada ? '<span class="etq">recortada</span>' : ''}` : '<span class="dica">Clique numa foto do chat ou use o botão de tesoura para recortar a pessoa</span>'}
+          <div class="acs"><button data-fora="${i}" title="Foto de fora: cole com Ctrl+V, arraste para cá ou clique para escolher no computador" aria-label="Foto de fora">${IC.fora}</button><button data-edit="${i}" title="Recortar esta pessoa de uma foto do cliente" aria-label="Recortar">${IC.tesoura}</button>${f ? `<button data-lim="${i}" title="Tirar a foto" aria-label="Tirar a foto">${IC.fechar}</button>` : ''}</div>
+          ${f ? `<img src="${esc(p.editada ? p.editada.thumb : f.src)}">${p.editada ? '<span class="etq">recortada</span>' : f.externa ? '<span class="etq">de fora</span>' : ''}` : '<span class="dica">Clique numa foto do chat, cole uma de fora (Ctrl+V) ou use a tesoura para recortar</span>'}
           ${p.busy ? '<div class="ocupado">Abrindo a foto…</div>' : ''}
         </div>
         ${emJuntos() && n === 2 ? `<div class="jq">${['1f2v', '1v2f', '2f'].map(q => BT('', 'data-jq="' + q + '"', NOMEJQ[q], jq === q)).join('')}</div>` : ''}
@@ -1133,7 +1174,7 @@ const chrome = (() => {
     $('#corpo').innerHTML = `
       <div class="esq"><div class="sec-t"><h5>Fotos do cliente <span id="nfotos">(${fotosSel.length})</span></h5><button class="troca ${buscando ? 'buscando' : ''}" id="antigas">${rotuloBusca()}</button></div>
         <div class="sec-s">Clique numa foto para colocar na pessoa marcada.</div>
-        <div class="fotos">${fotosSel.map(f => `<div class="foto" data-f="${f.id}"><img src="${esc(f.src)}">${uso(f.id)}${AMPLIAR}</div>`).join('') || '<div class="vazio">Nenhuma foto achada neste chat.</div>'}</div>
+        <div class="fotos">${fotosSel.map(f => `<div class="foto" data-f="${f.id}"><img src="${esc(f.src)}">${f.externa ? '<span class="fora">de fora</span>' : ''}${uso(f.id)}${AMPLIAR}</div>`).join('') || '<div class="vazio">Nenhuma foto achada neste chat.</div>'}</div>
         ${nossasSel.length ? `<div class="sec-t seg2"><h5>Prévias já enviadas (${nossasSel.length})</h5></div><div class="sec-s">Clique numa prévia para gerar só o vídeo dela.</div><div class="fotos">${nossasSel.map(f => `<div class="foto" data-pronta="${f.id}" style="${modoPronta && prontaSrc === f.src ? 'outline:2px solid #4c8dff' : ''}"><img src="${esc(f.src)}">${modoPronta && prontaSrc === f.src ? '<span class="uso">escolhida</span>' : ''}${AMPLIAR}</div>`).join('')}</div>` : ''}</div>
       <div class="dir" id="dir">
         ${modoPronta ? `<div class="avpr"><div class="l1"><span>Usando uma prévia já enviada</span><button class="troca" id="tirapronta">Cancelar</button></div><div class="l2">${prontaSrc ? 'Só o vídeo será gerado (sem gastar prévia).' : 'Escolha a prévia na coluna ao lado.'}</div></div>` : ''}
@@ -1165,6 +1206,7 @@ const chrome = (() => {
     c.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { setN(+b.dataset.n); msg = ''; desenhar(); });
     { const ba = $('#aniv'); if (ba) { ba.classList.toggle('on', aniv); ba.setAttribute('aria-pressed', String(aniv)); $('#paises').hidden = false; } }   // o bolo fica no topo (ligado = pedido de aniversário)
     c.querySelectorAll('[data-slot]').forEach(e => e.onclick = () => { ativa = +e.dataset.slot; desenhar(); });
+    c.querySelectorAll('[data-fora]').forEach(e => e.onclick = ev => { ev.stopPropagation(); paraQuadrado = +e.dataset.fora; seletor.click(); });
     c.querySelectorAll('[data-lim]').forEach(e => e.onclick = ev => { ev.stopPropagation(); const q = pessoas[+e.dataset.lim]; q.foto = null; q.edit = null; q.editada = null; ativa = +e.dataset.lim; desenhar(); });
     c.querySelectorAll('[data-edit]').forEach(e => e.onclick = ev => { ev.stopPropagation(); abrirEditor(+e.dataset.edit); });
     ligarFotos();
@@ -1219,7 +1261,7 @@ const chrome = (() => {
   function atualizarFotos() {   // põe as fotos novas na lista sem mexer no resto do menu (quem está montando a homenagem não é atrapalhado)
     const el = $('.fotos'), h = $('.esq h5'); if (!el || !h) return;
     fotosSel = lerFotos();
-    el.innerHTML = fotosSel.map(f => `<div class="foto" data-f="${f.id}"><img src="${esc(f.src)}">${usoFoto(f.id)}${AMPLIAR}</div>`).join('') || '<div class="vazio">Nenhuma foto achada neste chat.</div>';
+    el.innerHTML = fotosSel.map(f => `<div class="foto" data-f="${f.id}"><img src="${esc(f.src)}">${f.externa ? '<span class="fora">de fora</span>' : ''}${usoFoto(f.id)}${AMPLIAR}</div>`).join('') || '<div class="vazio">Nenhuma foto achada neste chat.</div>';
     const nf = $('#nfotos'); if (nf) nf.textContent = '(' + fotosSel.length + ')';
     ligarFotos();
   }
@@ -1384,6 +1426,8 @@ const chrome = (() => {
   function aplicarRascunho(final) {   // devolve ao menu o que estava sendo montado neste contato (as fotos são achadas pelo endereço)
     const r = rascunho; if (!r) return;
     if (!final && pessoas.some(p => p.foto)) return;
+    const deFora = (r.pessoas || []).filter(q => q && /^data:image\//.test(q.fotoSrc || ''));
+    if (deFora.length) { deFora.forEach(q => guardarExterna(chatPainel.id || chatAtual().id, q.fotoSrc)); fotosSel = lerFotos(); }
     jq = r.jq || '2f'; setN(r.n || 1); juntos = !!r.juntos && (n === 2 || n === 3); ajuste = r.ajuste || ''; mais = !!r.mais;
     let faltou = false;
     pessoas = (r.pessoas || []).slice(0, n).map(q => {
@@ -1522,6 +1566,7 @@ const chrome = (() => {
       .filter(e => !e.closest('#estudio-leona-raiz') && e.getBoundingClientRect().height > 0 && /mensagem/i.test((e.getAttribute('placeholder') || '') + (e.getAttribute('aria-label') || '') + (e.getAttribute('data-placeholder') || '')));
     return c[c.length - 1] || null;
   }
+  let anexando = false;
   function anexar(file) {          // poe o arquivo no chat aberto (sem apertar enviar)
     const dt = new DataTransfer(); dt.items.add(file);
     const inp = acharInputArquivo(file.type);
@@ -1534,7 +1579,7 @@ const chrome = (() => {
     const caixa = acharCaixa();
     if (caixa) {
       caixa.focus();
-      caixa.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+      anexando = true; try { caixa.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); } finally { anexando = false; }
       return 'colar';
     }
     return null;
@@ -1773,12 +1818,15 @@ const chrome = (() => {
     camisa: cheio('<path d="M8 3L3 6l2 4 3-1v12h8V9l3 1 2-4-5-3a4 4 0 01-8 0z"/>'),
     calca: cheio('<path d="M7 3h10l1 18h-4.5L12 10.5 10.5 21H6z"/>'),
     vestido: cheio('<path d="M9 3h6l1 5-2 3 4 10H6l4-10-2-3z"/>'),
+    crianca: cheio('<circle cx="12" cy="6.2" r="3.6"/><path d="M8.4 11h7.2c1.1 0 2 .7 2.3 1.7l1 3.8-2.1.6-.8-2.8V22h-2.8v-5h-2.4v5H8v-7.7l-.8 2.8-2.1-.6 1-3.8c.3-1 1.2-1.7 2.3-1.7z"/>'),
   };
   const letrasDe = c => { const m = /^\d-([fv]+)$/.exec(c || ''); return m ? m[1].split('') : (({ '1p': ['f'], '2f': ['f', 'f'], '1f2v': ['f', 'v'], '1v2f': ['v', 'f'] })[c] || ['f']); };
   const casoDas = L => !L.includes('f') ? '' : L.length === 1 ? '1p' : L.length === 2 ? (L[0] === 'f' ? (L[1] === 'f' ? '2f' : '1f2v') : '1v2f') : L.length + '-' + L.join('');
-  const fecharMais = () => { fecharGrande(); const j = $('#mopd'); if (j) j.remove(); };
-  async function maisOpcoes(base, casoTela, thumbs, mandar) {   // base: o pedido guardado; casoTela: marcação escolhida na tela; mandar(ped, direto, fala): envia
-    if ($('#mopd')) return;
+  const fecharMais = () => { fecharGrande(); const j = $('#mopd'); if (j) j.remove(); const a = $('#corpo .andam'); if (a) a.classList.remove('vendo-mais'); };
+  const SETA = d => '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
+  async function maisOpcoes(base, casoTela, thumbs, mandar) {   // base: o pedido guardado; casoTela: marcação escolhida na tela; mandar(ped, direto): envia
+    const andam = $('#corpo .andam');
+    if (!andam || $('#mopd')) return;
     const aniversario = /^aniv-/.test(base.caso || ''), juntosPed = !!base.juntos, o = base.opcoes || {};
     const letras = letrasDe(casoTela || base.caso);
     let jqm = casoTela || base.caso;
@@ -1787,34 +1835,48 @@ const chrome = (() => {
       thumb: p.imagem ? 'data:' + p.imagem.tipo + ';base64,' + p.imagem.b64 : (thumbs[i] || (p.fotos || [])[0] || ''),
       crianca: tem('crianca', i), semcamisa: tem('semcamisa', i), calca: tem('calca', i), vestido: tem('vestido', i), animal: tem('animal', i), bebe: tem('bebe', i),
       papel: o.chegada && (o.chegada.espera || []).includes(i + 1) ? 'espera' : o.chegada && (o.chegada.chega || []).includes(i + 1) ? 'chega' : '' }));
-    const n = lista.length, cols = n > 4 ? Math.ceil(n / 2) : n;
+    const n = lista.length, uma = n === 1 || juntosPed, muitas = !uma && n > 4, cols = muitas ? Math.ceil(n / 2) : n;
     const caso = () => aniversario ? base.caso : juntosPed ? jqm : casoDas(lista.map(q => q.viva ? 'v' : 'f'));
-    const d = document.createElement('div'); d.className = 'mpd'; d.id = 'mopd';
-    ($('#veu') || document.body).appendChild(d);
+    const d = document.createElement('div'); d.className = 'mops'; d.id = 'mopd';
+    andam.querySelectorAll('video').forEach(v => v.pause());   // as colunas somem: o vídeo não fica tocando escondido
+    andam.appendChild(d); andam.classList.add('vendo-mais');
+    const quem = (($('#d-nome') || {}).textContent || 'Homenagem') + ' · ' + (juntosPed ? 'mesma foto' : n + (n > 1 ? ' pessoas' : ' pessoa'));
     let aviso = '', ocupadoMais = false, corr = ($('#r-aj') || {}).value || '';
     const BO = (a, i, txt, on, extra, titulo) => `<button class="o${on ? ' on' : ''}${extra || ''}" data-m="${a}" data-i="${i}" title="${titulo}" aria-label="${titulo}" aria-pressed="${!!on}">${txt}${/^<svg[\s\S]*<\/svg>$/.test(txt) ? '<span>' + (a === 'flip' ? 'Espelhar' : titulo) + '</span>' : ''}</button>`;
+    const foto = (q, i, dentro) => `<div class="mopf"><img src="${esc(q.thumb)}" class="${q.flip ? 'esp' : ''}" alt="Foto ${i + 1}">${dentro || ''}</div>`;
+    const some = q => q.animal || q.bebe ? ' oc' : '';   // animal e bebê não levam opções de roupa
+    const quemE = (q, i) => BO('crianca', i, IM.crianca + '<span>Criança</span>', q.crianca, '', 'É uma criança')
+      + (aniversario ? '' : BO('bebe', i, IM.bebe + '<span>Bebê</span>', q.bebe, '', 'É um bebê (de colo)') + BO('animal', i, IM.animal, q.animal, '', 'Animal'));
+    const roupa = (q, i) => BO('semcamisa', i, IM.camisa, q.semcamisa, some(q), 'Sem camisa') + BO('calca', i, IM.calca, q.calca, some(q), 'Calça') + BO('vestido', i, IM.vestido, q.vestido, some(q), 'Vestido');
     const cartao = (q, i) => {
-      const some = q.animal || q.bebe ? ' oc' : '', todasF = lista.every(x => !x.viva);
-      return `<div class="mopp">${n > 1 ? `<small>Pessoa ${i + 1}</small>` : ''}<div class="mopf"><img src="${esc(q.thumb)}" class="${q.flip ? 'esp' : ''}" alt="Foto ${i + 1}"></div>
-        <div class="mopl ${n > 1 ? 'c3' : 'c1'}">${n > 1 ? `<button class="o" data-m="mv" data-i="${i}" data-d="-1" title="Mover para a esquerda" aria-label="Mover para a esquerda" ${i === 0 ? 'disabled' : ''}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>` : ''}${BO('flip', i, IC.espelho, q.flip, '', 'Espelhar a foto')}${n > 1 ? `<button class="o" data-m="mv" data-i="${i}" data-d="1" title="Mover para a direita" aria-label="Mover para a direita" ${i === n - 1 ? 'disabled' : ''}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>` : ''}</div>
-        ${juntosPed ? '' : `${n > 1 ? `<div class="mopl c1">${BO('f', i, IM.fal + 'Faleceu', !q.viva, '', 'Faleceu')}${BO('v', i, IM.viva + 'Viva', q.viva, '', 'Está viva')}</div>` : ''}
-        ${n > 1 && n <= 4 ? `<div class="mopl c2${todasF ? '' : ' some'}">${BO('espera', i, 'No céu', q.papel === 'espera', '', 'Já está no céu: espera no meio da escada')}${BO('chega', i, 'Chegou', q.papel === 'chega', '', 'Acabou de falecer: sobe até quem espera')}</div>` : ''}
-        <div class="mopl ${aniversario ? 'c1' : 'c2'}">${BO('crianca', i, 'Criança', q.crianca, '', 'É uma criança')}${aniversario ? '' : BO('bebe', i, 'Bebê', q.bebe, '', 'É um bebê (de colo)')}</div>
-        <div class="mopr${n > 4 ? ' junto' : ''}"><div class="mopl ${aniversario ? 'c1' : 'c2'}">${aniversario ? '' : BO('animal', i, IM.animal, q.animal, '', 'Animal')}${BO('semcamisa', i, IM.camisa, q.semcamisa, some, 'Sem camisa')}</div>
-        <div class="mopl c2">${BO('calca', i, IM.calca, q.calca, some, 'Calça')}${BO('vestido', i, IM.vestido, q.vestido, some, 'Vestido')}</div></div>`}</div>`;
+      const todasF = lista.every(x => !x.viva);
+      return `<div class="mopp"><small>Pessoa ${i + 1}</small>${foto(q, i)}
+        <div class="mopl mv"><button class="o" data-m="mv" data-i="${i}" data-d="-1" title="Mover para a esquerda" aria-label="Mover para a esquerda" ${i === 0 ? 'disabled' : ''}>${SETA('M15 5l-7 7 7 7')}</button>${BO('flip', i, IC.espelho, q.flip, '', 'Espelhar a foto')}<button class="o" data-m="mv" data-i="${i}" data-d="1" title="Mover para a direita" aria-label="Mover para a direita" ${i === n - 1 ? 'disabled' : ''}>${SETA('M9 5l7 7-7 7')}</button></div>
+        <div class="mopl fv">${BO('f', i, IM.fal + 'Faleceu', !q.viva, '', 'Faleceu')}${BO('v', i, IM.viva + 'Viva', q.viva, '', 'Está viva')}</div>
+        <div class="mopm">${quemE(q, i)}${roupa(q, i)}</div>
+        ${n <= 4 ? `<div class="mopl${todasF ? '' : ' some'}">${BO('espera', i, 'No céu', q.papel === 'espera', '', 'Já está no céu: espera no meio da escada')}${BO('chega', i, 'Chegou', q.papel === 'chega', '', 'Acabou de falecer: sobe até quem espera')}</div>` : ''}</div>`;
     };
+    const quemFaleceu = () => `<p class="mopt">Quem faleceu</p><div class="mopj">${letrasDe(jqm).length === 3
+      ? ['Da esquerda', 'Do meio', 'Da direita'].map((nm, k) => `<div class="j3l"><span>${nm}</span>${BO('j3f', k, IM.fal + 'Faleceu', letrasDe(jqm)[k] === 'f', '', nm + ': faleceu')}${BO('j3v', k, IM.viva + 'Viva', letrasDe(jqm)[k] === 'v', '', nm + ': está viva')}</div>`).join('')
+      : `<div class="mopl c1">${['1f2v', '1v2f', '2f'].map((q, k) => BO('jq', k, NOMEJQ[q], jqm === q, '', NOMEJQ[q])).join('')}</div>`}</div>`;
     const pinta = () => {
-      const c = caso(), rol = (d.querySelector('.mopg') || {}).scrollTop || 0;
-      d.innerHTML = `<div class="mop${n > 1 ? ' varias' : ''}" style="width:${juntosPed || n === 1 ? 340 : Math.max(380, cols * 128 + 30)}px"><h3>Mais opções<button class="x" data-m="fechar" title="Fechar" aria-label="Fechar">${IC.fechar}</button></h3>
-        <div class="mopg" style="grid-template-columns:repeat(${juntosPed ? 1 : cols},minmax(0,${juntosPed || n === 1 ? '1fr' : '150px'}))">${lista.map(cartao).join('')}</div>
-        ${juntosPed ? `<div class="mopj">${lista.length && letrasDe(jqm).length === 3
-          ? ['Da esquerda', 'Do meio', 'Da direita'].map((nm, k) => `<div class="j3l"><span>${nm}</span>${BO('j3f', k, IM.fal + 'Faleceu', letrasDe(jqm)[k] === 'f', '', nm + ': faleceu')}${BO('j3v', k, IM.viva + 'Viva', letrasDe(jqm)[k] === 'v', '', nm + ': está viva')}</div>`).join('')
-          : `<div class="mopl c1">${['1f2v', '1v2f', '2f'].map((q, k) => BO('jq', k, NOMEJQ[q], jqm === q, '', NOMEJQ[q])).join('')}</div>`}</div>` : ''}
-        <div class="lin2"><button class="gr" data-m="direto" ${c && !ocupadoMais ? '' : 'disabled'}>${autoEnvio ? 'Gerar homenagem e enviar' : 'Gerar homenagem'}</button><button class="gr sec" data-m="previa" ${c && !ocupadoMais ? '' : 'disabled'}>${autoEnvio ? 'Só a prévia e enviar' : 'Só a prévia'}</button></div>
-        <div class="mopc"><label for="mop-aj">Corrigir o prompt (vídeo da mesma prévia)</label><input id="mop-aj" maxlength="300" placeholder="Ex.: a pessoa do meio não deve subir a escada" value="${esc(corr).replace(/"/g, '&quot;')}">
-        <div class="lin2"><button class="gr" data-m="corrige">Gerar vídeo corrigido</button><button class="gr sec" data-m="cola">Colar meu prompt</button></div></div>
-        <div class="stt ${aviso || !c ? 'bad' : ''}">${esc(aviso || (c ? '' : 'Marque pelo menos uma pessoa que faleceu.'))}</div></div>`;
-      d.querySelector('.mopg').scrollTop = rol;
+      const c = caso(), rol = (d.querySelector('.mops-corpo') || {}).scrollTop || 0, livre = c && !ocupadoMais ? '' : 'disabled';
+      const q1 = lista[0];
+      const gente = uma
+        ? (q1 ? foto(q1, 0, BO('flip', 0, IC.espelho, q1.flip, ' mopesp', 'Espelhar a foto')) : '')
+        : lista.map(cartao).join('');
+      const marcas = !q1 ? '' : juntosPed ? quemFaleceu()
+        : n === 1 ? `<p class="mopt">Quem é</p><div class="mopm tres">${quemE(q1, 0)}</div><p class="mopt">Roupa</p><div class="mopm tres">${roupa(q1, 0)}</div>` : '';
+      d.innerHTML = `<div class="mops-top"><button class="mops-voltar" data-m="fechar">${SETA('M15 5l-7 7 7 7')}Voltar</button><h3>Mais opções</h3><small>${esc(quem)}</small></div>
+        <div class="mops-corpo ${uma ? 'so' : muitas ? 'muitas' : 'n' + n}">
+          <div class="mops-gente" style="grid-template-columns:repeat(${uma ? 1 : cols},minmax(0,1fr))">${gente}</div>
+          <div class="mops-acoes">${marcas}
+            <div class="mops-gerar"><button class="gr" data-m="direto" ${livre}>${autoEnvio ? 'Gerar homenagem e enviar' : 'Gerar homenagem'}</button><button class="gr sec" data-m="previa" ${livre}>${autoEnvio ? 'Só a prévia e enviar' : 'Só a prévia'}</button></div>
+            <div class="mops-video"><label for="mop-aj">Só o vídeo, com a mesma prévia</label><textarea id="mop-aj" maxlength="300" placeholder="O que deu errado? Ex.: a pessoa do meio não deve subir a escada">${esc(corr)}</textarea>
+              <div class="mops-dois"><button class="gr sec" data-m="corrige">Gerar vídeo corrigido</button><button class="gr sec" data-m="cola">Colar meu prompt</button></div></div>
+            <div class="stt ${aviso || !c ? 'bad' : ''}">${esc(aviso || (c ? '' : 'Marque pelo menos uma pessoa que faleceu.'))}</div>
+          </div></div>`;
+      d.querySelector('.mops-corpo').scrollTop = rol;
       d.querySelector('#mop-aj').oninput = e => { corr = e.target.value; };
     };
     const fala = (t, ruim) => { const m = d.querySelector('.stt'); if (m) { m.textContent = t; m.className = 'stt' + (ruim ? ' bad' : ''); } };
@@ -1825,7 +1887,7 @@ const chrome = (() => {
         if (marcados.some(x => !x) || !marcados.includes('espera') || !marcados.includes('chega')) return fala('Marque cada pessoa: "No céu" ou "Chegou". Tem que ter pelo menos uma de cada.', true);
         chegada = { espera: marcados.map((x, i) => x === 'espera' ? i + 1 : 0).filter(Boolean), chega: marcados.map((x, i) => x === 'chega' ? i + 1 : 0).filter(Boolean) };
       }
-      ocupadoMais = true; d.querySelectorAll('.lin2 .gr').forEach(b => { b.disabled = true; }); fala('Enviando ao Estúdio…');
+      ocupadoMais = true; d.querySelectorAll('[data-m="direto"],[data-m="previa"],[data-m="corrige"],[data-m="cola"]').forEach(b => { b.disabled = true; }); fala('Enviando ao Estúdio…');
       const ped = JSON.parse(JSON.stringify(base)); ped.opcoes = ped.opcoes || {}; ped.caso = caso(); ped.opcoes.direto = direto;
       try {
         ped.pessoas = [];
@@ -1848,7 +1910,6 @@ const chrome = (() => {
       if (erro) { ocupadoMais = false; pinta(); fala(erro, true); }
     };
     d.onclick = ev => {
-      if (ev.target === d) return ocupadoMais ? undefined : fecharMais();
       const b = ev.target.closest && ev.target.closest('[data-m]'); if (!b || b.disabled || ocupadoMais) return;
       const a = b.dataset.m, i = +b.dataset.i, q = lista[i];
       if (a === 'fechar') return fecharMais();
@@ -1856,7 +1917,8 @@ const chrome = (() => {
       if (a === 'corrige' || a === 'cola') {   // usa os mesmos botões da coluna 1; a resposta aparece lá
         if (a === 'corrige' && !corr.trim()) return fala('Escreva a correção do prompt: o que deu errado no vídeo.', true);
         const campo = $('#r-aj'), bt = $(a === 'corrige' ? '#r-corrige' : '#r-cola'); if (!campo || !bt) return;
-        campo.value = corr; fecharMais(); return bt.click();
+        campo.value = corr.replace(/\s+/g, ' ').trim();   // o campo da coluna é de uma linha só
+        fecharMais(); return bt.click();
       }
       aviso = '';
       if (a === 'mv') { const j = i + +b.dataset.d; if (!lista[j]) return; [lista[i], lista[j]] = [lista[j], lista[i]]; }
@@ -2333,6 +2395,42 @@ const chrome = (() => {
     if (ch && !completo.has(ch)) buscaFundo(ch);   // segundo plano: continua até acabar as mensagens antigas
   }
   btn.onclick = () => abrir();
+  // ---------- foto de fora: Ctrl+V, arrastar para o painel ou o botão do quadrado ----------
+  const noMenu = () => $('#veu').classList.contains('on') && !modoPronta && !!(ed || $('#gdireto'));
+  const imagemDe = dt => (dt && [...(dt.files || [])].find(f => /^image\//.test(f.type))) || null;
+  async function porFotoDeFora(file, i) {   // i: o quadrado; sem i, o marcado
+    if (!noMenu()) return;
+    let f;
+    try {
+      const img = await new Promise((ok, no) => { const im = new Image(), fr = new FileReader(); im.onload = () => ok(im); im.onerror = () => no(new Error('Não consegui abrir essa foto.')); fr.onload = () => { im.src = fr.result; }; fr.onerror = () => no(new Error('Não consegui abrir essa foto.')); fr.readAsDataURL(file); });
+      const base = renderBase(img, { rot: 0, flip: false }, 2000), cv = document.createElement('canvas'); cv.width = base.width; cv.height = base.height;
+      const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(base, 0, 0);   // fundo branco: PNG transparente não vira preto
+      f = guardarExterna(chatPainel.id || chatAtual().id, cv.toDataURL('image/jpeg', 0.9));
+    } catch (e) { msg = '!' + (e && e.message || e); return desenhar(); }
+    fotosSel = lerFotos();
+    if (ed) return escolherFoto(f.id);   // na tela de recorte: abre a foto que chegou
+    const k = Number.isInteger(i) && pessoas[i] ? i : ativa;
+    pessoas[k].foto = f.id; pessoas[k].edit = null; pessoas[k].editada = null;
+    const prox = pessoas.findIndex(p => !p.foto); ativa = prox >= 0 ? prox : k;
+    msg = ''; desenhar();
+  }
+  const seletor = document.createElement('input'); seletor.type = 'file'; seletor.accept = 'image/*'; let paraQuadrado = 0;
+  seletor.onchange = () => { const f = seletor.files && seletor.files[0]; if (f) porFotoDeFora(f, paraQuadrado); seletor.value = ''; };
+  window.addEventListener('paste', ev => {
+    if (anexando || !noMenu()) return;
+    const f = imagemDe(ev.clipboardData); if (!f) return;   // texto colado segue normal
+    const alvo = ev.composedPath()[0];   // Word e Excel copiam o texto junto com uma imagem dele: num campo do painel, vale o texto
+    if (ev.clipboardData.getData('text/plain') && sombra.contains(alvo) && alvo.matches('input, textarea')) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();   // a foto é para o Estúdio: não pode cair na caixa de mensagem da Leona
+    porFotoDeFora(f);
+  }, true);
+  $('#veu').addEventListener('dragover', ev => { if (noMenu() && [...((ev.dataTransfer || {}).types || [])].includes('Files')) ev.preventDefault(); });
+  $('#veu').addEventListener('drop', ev => {
+    const f = noMenu() && imagemDe(ev.dataTransfer); if (!f) return;
+    ev.preventDefault(); ev.stopPropagation();
+    const q = ev.target.closest && ev.target.closest('[data-slot]');
+    porFotoDeFora(f, q ? +q.dataset.slot : undefined);
+  });
   // o ícone da extensão pergunta aqui se o script está vivo nesta aba
   try {
     chrome.runtime.onMessage.addListener((m, _r, responder) => {
