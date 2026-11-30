@@ -2,7 +2,7 @@
 // @name         Estúdio Eternize (completo)
 // @namespace    eternize.estudio.completo
 // @icon         https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/icone.png
-// @version      0.17.44
+// @version      0.17.45
 // @description  Mostra as fotos que o cliente enviou no chat da Leona, separa por pessoa e manda para o Estúdio Eternize.
 // @updateURL    https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/estudio-completo.user.js
 // @downloadURL  https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/estudio-completo.user.js
@@ -22,10 +22,10 @@
 // @connect      raw.githubusercontent.com
 // ==/UserScript==
 
-// Estúdio Eternize — controle remoto, versão 0.17.44 (gerado por leona/gerar.py)
+// Estúdio Eternize — controle remoto, versão 0.17.45 (gerado por leona/gerar.py)
 (function () {
 'use strict';
-const VERSAO_SCRIPT = '0.17.44';
+const VERSAO_SCRIPT = '0.17.45';
 // Faz o código da extensão (content.js) rodar no Tampermonkey: cria um "chrome" de mentira com as mesmas funções
 // (guardar dados, falar com o Estúdio deste computador). O código do menu é o MESMO da extensão.
 const chrome = (() => {
@@ -89,7 +89,7 @@ const chrome = (() => {
         return { ok: r.status === 200 && !!(r.json && r.json.ok), id: r.json && r.json.id, erro: (r.json && r.json.erro) || (r.status !== 200 ? 'O Estúdio respondeu ' + r.status + '.' : '') };
       }
       if (msg.tipo === 'video_novo') {
-        const r = await estudio('/api/video', { method: 'POST', body: JSON.stringify({ previa_id: msg.previa_id, ajuste: msg.ajuste, forcar: true }), tempo: 120000 });
+        const r = await estudio('/api/video', { method: 'POST', body: JSON.stringify({ previa_id: msg.previa_id, ajuste: msg.ajuste, forcar: true, colado: msg.colado ? true : undefined, prompt: msg.colado ? msg.colado : undefined, resumo: msg.resumo || undefined }), tempo: 120000 });   // "Colar meu prompt": o texto colado vai exato
         return { ok: r.status === 200 && !!(r.json && r.json.pedido), erro: (r.json && r.json.erro) || (r.status !== 200 ? 'O Estúdio respondeu ' + r.status + '.' : '') };
       }
       if (msg.tipo === 'previa_correcao') {
@@ -536,6 +536,7 @@ const chrome = (() => {
     .col>.pop{grid-row:2;align-self:end;z-index:4;display:flex;flex-direction:column;gap:8px;margin:6px;padding:10px;background:#17181f;border:1px solid #2a2c35;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.6);max-height:calc(100% - 12px);overflow:auto}.col>.pop[hidden]{display:none}.pop>*{flex:none}
     .col:nth-child(1)>.pop{grid-column:1}.col:nth-child(2)>.pop{grid-column:2}.col:nth-child(3)>.pop{grid-column:3}
     .jqs-l:empty,.aj:empty{display:none}
+    .mop .mopc .gr{font-size:13px}
     .pop:not(.comcorr)>.aj,.pop:not(.comcorr)>.cor{display:none}
     .mopc{display:flex;flex-direction:column;gap:6px;border-top:1px solid #2a2c35;padding-top:10px}.mopc label{font-size:12px;color:#9aa0b2}.mopc input{width:100%;box-sizing:border-box;height:36px;padding:0 10px;background:#16161a;border:1px solid #2a2c35;border-radius:8px;color:#ececf0;font:inherit;font-size:13px}
     .col>.r3{flex-direction:row}.col>.r3>#r-mais{flex:1}
@@ -556,7 +557,7 @@ const chrome = (() => {
     .mop button.o.on{background:#4c8dff;border-color:#4c8dff;color:#fff;font-weight:700}
     .mop button.o.oc{visibility:hidden}
     .mop button.o svg{width:15px;height:15px;flex:none;transition:transform .25s ease}.mop button.o:hover:not([disabled]) svg{transform:scale(1.2) rotate(-6deg)}.mop button.o.on svg{animation:mopula .35s ease}@keyframes mopula{50%{transform:scale(1.35)}}
-    .mop:not(.varias) button.o{height:34px;font-size:13px}.mop:not(.varias) .mopf{height:clamp(110px,calc(92vh - 430px),280px)}.mopg{scrollbar-width:thin;scrollbar-color:#3a3d4a transparent}
+    .mop:not(.varias) button.o{height:34px;font-size:13px}.mop:not(.varias) .mopf{height:clamp(110px,calc(92vh - 540px),280px)}.mopg{scrollbar-width:thin;scrollbar-color:#3a3d4a transparent}
     .mop.varias button.o:has(svg+span):not([data-m="f"]):not([data-m="v"]){flex-direction:column;gap:2px;height:40px;font-size:10px;overflow:hidden}.mop.varias .mopr.junto button.o span{display:none}.mop.varias .mopl.c3 button.o{height:40px}
     .mopr{display:flex;flex-direction:column;gap:6px}.mopr.junto{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.mopr.junto>.mopl{display:contents}
     .mopj{display:flex;flex-direction:column;gap:6px}.mopj .j3l{display:grid;grid-template-columns:90px 1fr 1fr;gap:4px;align-items:center;font-size:12px;color:#9aa0b2}
@@ -600,7 +601,7 @@ const chrome = (() => {
     .mpc h3{margin:0;font-size:15px}.mpc p{margin:0;font-size:12.5px;color:#9aa0b2}
     .mpc textarea{width:100%;min-height:260px;resize:vertical;background:#0f1015;color:#e6e8f0;border:1px solid #2a2c35;border-radius:8px;padding:10px;font:12.5px/1.45 ui-monospace,Consolas,monospace;box-sizing:border-box}
     .mpc .lin{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.mpc .lin .qtd{margin-left:auto;font-size:12px;color:#9aa0b2}.mpc .lin .qtd.bad{color:#f2686a}
-    .env{display:flex;flex:0 0 100%;align-items:center;gap:6px;padding:8px 12px;border-radius:10px;background:rgba(34,211,102,.12);color:#22d366;font-size:.8rem;font-weight:600}
+    .env{display:flex;flex:0 0 100%;align-items:center;gap:6px;padding:8px 12px;border-radius:10px;background:rgba(34,211,102,.12);color:#22d366;font-size:.8rem;font-weight:600;justify-content:center;border:1px solid rgba(34,211,102,.3)}.env svg path{stroke-dasharray:24;animation:envchega .6s ease}@keyframes envchega{from{stroke-dashoffset:24}to{stroke-dashoffset:0}}
     .avc{display:flex;align-items:center;justify-content:flex-start;gap:8px;flex-wrap:wrap;flex:0 0 100%;margin:0;padding:8px 10px 8px 12px;background:#16161a;border:1px solid #2a2a31;border-radius:10px;color:#b4b8c6;font-size:.82rem}
     .avc>span:first-child{font-weight:600;margin-right:auto}.avc .avb{margin-left:0}
     .avb{font:inherit;font-size:.8rem;font-weight:600;height:30px;padding:0 14px;border-radius:8px;border:1px solid #2a2c35;background:#1d1f27;color:#c9cdda;cursor:pointer}
@@ -2057,7 +2058,7 @@ const chrome = (() => {
         });
         $('#e-previa').disabled = !pronta; $('#f-previa').disabled = !(pronta && up); $('#b-previa').disabled = !pronta;
         $('#e-previa').textContent = ent.previa ? 'Enviar de novo' : 'Enviar prévia ao cliente';
-        $('#s-previa').className = 'stt' + (ent.previa ? ' ok' : ''); $('#s-previa').innerHTML = ent.previa ? IC.check + ' enviada ao cliente às ' + esc(hora(ent.previa)) : '';
+        $('#s-previa').className = 'stt' + (ent.previa ? ' ok' : ''); { const h = ent.previa ? '<span class="env">' + IC.check + ' Enviada ao cliente às ' + esc(hora(ent.previa)) + '</span>' : '', e = $('#s-previa'); if (e.dataset.h !== h) { e.dataset.h = h; e.innerHTML = h; } }
         // 3 · vídeo
         const cv = $('#c-video');
         $('#v-tit').textContent = '3 · Vídeo' + (d.video && d.video.criado ? ' · ' + d.video.criado.slice(0, 11) : '');
