@@ -1,7 +1,7 @@
-// Estúdio Eternize — controle remoto, versão 0.17.42 (gerado por leona/gerar.py)
+// Estúdio Eternize — controle remoto, versão 0.17.43 (gerado por leona/gerar.py)
 (function () {
 'use strict';
-const VERSAO_SCRIPT = '0.17.42';
+const VERSAO_SCRIPT = '0.17.43';
 // Faz o código da extensão (content.js) rodar no Tampermonkey: cria um "chrome" de mentira com as mesmas funções
 // (guardar dados, falar com o Estúdio deste computador). O código do menu é o MESMO da extensão.
 const chrome = (() => {
@@ -487,6 +487,10 @@ const chrome = (() => {
     .micb.on{background:#f2686a;border-color:#f2686a;color:#fff;animation:pulsa 1.2s ease-in-out infinite}
     @keyframes pulsa{50%{box-shadow:0 0 0 5px rgba(242,104,106,.25)}}
     .aviso{color:#fcd34d;font-size:13px;margin:6px 0}.aviso.bad{color:#fca5a5}
+    .aviso.envst{display:flex;align-items:center;gap:9px;margin:0;padding:9px 12px;background:#16161a;border:1px solid #2a2a31;border-radius:10px;font-size:.8rem;color:#ececf0}.aviso.envst:empty{display:none}
+    .envst svg{flex:none;width:16px;height:16px}.envst.indo svg{color:#4c8dff;animation:envgira .8s linear infinite}.envst.ok svg{color:#22d366}.envst.ok path{stroke-dasharray:1;animation:envrisca .5s ease}.envst.bad{color:#fca5a5}.envst.bad svg{animation:envbate .5s ease 2}
+    @keyframes envgira{to{transform:rotate(360deg)}}@keyframes envrisca{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}@keyframes envbate{50%{transform:scale(1.25)}}
+    .rodape:has(.envst:not(:empty)) .dicac{display:none}   /* com um envio em andamento, o aviso toma o lugar da dica */
     .dicac{display:flex;align-items:center;gap:9px;font-size:.8rem;color:#9aa0b2;margin:0;padding:9px 12px;background:#16161a;border:1px solid #2a2a31;border-radius:10px}.dicac:empty{display:none}
     .dicac::before{content:"i";flex:none;width:16px;height:16px;border-radius:50%;background:rgba(76,141,255,.18);color:#4c8dff;font:700 11px/16px Georgia,serif;text-align:center}.dicac b{color:#e6e8ee}
     .go{width:100%;border:0;border-radius:10px;padding:13px;font-size:15px;font-weight:700;background:#4c8dff;color:#fff;cursor:pointer;margin-bottom:8px}
@@ -525,7 +529,9 @@ const chrome = (() => {
     .mop button.o:hover:not([disabled]){border-color:#4c8dff;color:#ececf0}.mop button.o[disabled]{opacity:.3;cursor:default}
     .mop button.o.on{background:#4c8dff;border-color:#4c8dff;color:#fff;font-weight:700}
     .mop button.o.oc{visibility:hidden}
-    .mop button.o svg{width:15px;height:15px;flex:none}
+    .mop button.o svg{width:15px;height:15px;flex:none;transition:transform .25s ease}.mop button.o:hover:not([disabled]) svg{transform:scale(1.2) rotate(-6deg)}.mop button.o.on svg{animation:mopula .35s ease}@keyframes mopula{50%{transform:scale(1.35)}}
+    .mop:not(.varias) button.o{height:34px;font-size:13px}.mop:not(.varias) .mopf{height:min(280px,34vh)}
+    .mop.varias button.o:has(svg+span):not([data-m="f"]):not([data-m="v"]){flex-direction:column;gap:2px;height:40px;font-size:10px;overflow:hidden}.mop.varias .mopr.junto button.o span{display:none}.mop.varias .mopl.c3 button.o{height:40px}
     .mopr{display:flex;flex-direction:column;gap:6px}.mopr.junto{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.mopr.junto>.mopl{display:contents}
     .mopj{display:flex;flex-direction:column;gap:6px}.mopj .j3l{display:grid;grid-template-columns:90px 1fr 1fr;gap:4px;align-items:center;font-size:12px;color:#9aa0b2}
     .mop .lin2 .gr{height:38px;font-size:.88rem}
@@ -539,7 +545,7 @@ const chrome = (() => {
     .cartao img,.cartao video{max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain;display:block;background:#000}
     .cartao .orig{display:flex;gap:6px;width:100%;height:100%;padding:6px;box-sizing:border-box;background:#000}
     .cartao .orig img{flex:1;min-width:0;border-radius:4px}
-    .cartao .player{position:relative;height:100%;max-width:100%;aspect-ratio:9/16}
+    .cartao .player{position:relative;width:100%;height:100%}
     .cartao .pbar{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:2px;padding:14px 4px 4px;background:linear-gradient(to top,rgba(0,0,0,.72),rgba(0,0,0,0))}
     .cartao .pbar button,.cartao .pltela{flex:none;width:30px;height:30px;min-width:0;padding:0;margin:0;border:0;background:transparent;color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;border-radius:50%;font:700 .78rem system-ui,sans-serif}
     .cartao .pbar button:hover,.cartao .pltela:hover{background:rgba(255,255,255,.18)}
@@ -1671,7 +1677,11 @@ const chrome = (() => {
   }
   function mostrarMsg() {
     const el = $('#msgenv'); if (!el) return;
-    el.className = 'aviso' + (msgEnvio.startsWith('!') ? ' bad' : ''); el.textContent = msgEnvio.replace(/^!/, '');
+    const txt = msgEnvio.replace(/^!/, ''), tipo = msgEnvio.startsWith('!') ? 'bad' : /…/.test(txt) ? 'indo' : 'ok';
+    const desenho = { indo: '<path d="M21 12a9 9 0 1 1-9-9"/>', ok: '<path pathLength="1" d="M4 12.5l5 5L20 6.5"/>', bad: '<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/>' }[tipo];
+    const novo = txt ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + desenho + '</svg><span>' + esc(txt) + '</span>' : '';
+    el.className = 'aviso envst ' + tipo; el.setAttribute('role', 'status');
+    if (el.dataset.t !== msgEnvio) { el.dataset.t = msgEnvio; el.innerHTML = novo; }   // só redesenha se mudou, para a animação não recomeçar
   }
 
   // ---------- andamento: a tela de detalhe do Estúdio, adaptada à extensão ----------
@@ -1717,11 +1727,11 @@ const chrome = (() => {
     const d = document.createElement('div'); d.className = 'mpd'; d.id = 'mopd';
     ($('#veu') || document.body).appendChild(d);
     let aviso = '', ocupadoMais = false;
-    const BO = (a, i, txt, on, extra, titulo) => `<button class="o${on ? ' on' : ''}${extra || ''}" data-m="${a}" data-i="${i}" title="${titulo}" aria-label="${titulo}" aria-pressed="${!!on}">${txt}</button>`;
+    const BO = (a, i, txt, on, extra, titulo) => `<button class="o${on ? ' on' : ''}${extra || ''}" data-m="${a}" data-i="${i}" title="${titulo}" aria-label="${titulo}" aria-pressed="${!!on}">${txt}${/^<svg[\s\S]*<\/svg>$/.test(txt) ? '<span>' + (a === 'flip' ? 'Espelhar' : titulo) + '</span>' : ''}</button>`;
     const cartao = (q, i) => {
       const some = q.animal || q.bebe ? ' oc' : '', todasF = lista.every(x => !x.viva);
       return `<div class="mopp">${n > 1 ? `<small>Pessoa ${i + 1}</small>` : ''}<div class="mopf"><img src="${esc(q.thumb)}" class="${q.flip ? 'esp' : ''}" alt="Foto ${i + 1}"></div>
-        <div class="mopl ${n > 1 ? 'c3' : 'c1'}">${n > 1 ? `<button class="o" data-m="mv" data-i="${i}" data-d="-1" title="Mover para a esquerda" aria-label="Mover para a esquerda" ${i === 0 ? 'disabled' : ''}>◀</button>` : ''}${BO('flip', i, IC.espelho, q.flip, '', 'Espelhar a foto')}${n > 1 ? `<button class="o" data-m="mv" data-i="${i}" data-d="1" title="Mover para a direita" aria-label="Mover para a direita" ${i === n - 1 ? 'disabled' : ''}>▶</button>` : ''}</div>
+        <div class="mopl ${n > 1 ? 'c3' : 'c1'}">${n > 1 ? `<button class="o" data-m="mv" data-i="${i}" data-d="-1" title="Mover para a esquerda" aria-label="Mover para a esquerda" ${i === 0 ? 'disabled' : ''}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>` : ''}${BO('flip', i, IC.espelho, q.flip, '', 'Espelhar a foto')}${n > 1 ? `<button class="o" data-m="mv" data-i="${i}" data-d="1" title="Mover para a direita" aria-label="Mover para a direita" ${i === n - 1 ? 'disabled' : ''}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>` : ''}</div>
         ${juntosPed ? '' : `${n > 1 ? `<div class="mopl c1">${BO('f', i, IM.fal + 'Faleceu', !q.viva, '', 'Faleceu')}${BO('v', i, IM.viva + 'Viva', q.viva, '', 'Está viva')}</div>` : ''}
         ${n > 1 && n <= 4 ? `<div class="mopl c2${todasF ? '' : ' some'}">${BO('espera', i, 'No céu', q.papel === 'espera', '', 'Já está no céu: espera no meio da escada')}${BO('chega', i, 'Chegou', q.papel === 'chega', '', 'Acabou de falecer: sobe até quem espera')}</div>` : ''}
         <div class="mopl ${aniversario ? 'c1' : 'c2'}">${BO('crianca', i, 'Criança', q.crianca, '', 'É uma criança')}${aniversario ? '' : BO('bebe', i, 'Bebê', q.bebe, '', 'É um bebê (de colo)')}</div>
@@ -1730,7 +1740,7 @@ const chrome = (() => {
     };
     const pinta = () => {
       const c = caso(), rol = (d.querySelector('.mopg') || {}).scrollTop || 0;
-      d.innerHTML = `<div class="mop" style="width:${juntosPed || n === 1 ? 340 : Math.max(380, cols * 128 + 30)}px"><h3>Mais opções<button class="x" data-m="fechar" title="Fechar" aria-label="Fechar">${IC.fechar}</button></h3>
+      d.innerHTML = `<div class="mop${n > 1 ? ' varias' : ''}" style="width:${juntosPed || n === 1 ? 340 : Math.max(380, cols * 128 + 30)}px"><h3>Mais opções<button class="x" data-m="fechar" title="Fechar" aria-label="Fechar">${IC.fechar}</button></h3>
         <div class="mopg" style="grid-template-columns:repeat(${juntosPed ? 1 : cols},minmax(0,${juntosPed || n === 1 ? '1fr' : '150px'}))">${lista.map(cartao).join('')}</div>
         ${juntosPed ? `<div class="mopj">${lista.length && letrasDe(jqm).length === 3
           ? ['Da esquerda', 'Do meio', 'Da direita'].map((nm, k) => `<div class="j3l"><span>${nm}</span>${BO('j3f', k, IM.fal + 'Faleceu', letrasDe(jqm)[k] === 'f', '', nm + ': faleceu')}${BO('j3v', k, IM.viva + 'Viva', letrasDe(jqm)[k] === 'v', '', nm + ': está viva')}</div>`).join('')
@@ -2012,7 +2022,7 @@ const chrome = (() => {
           else cp.dataset.sig = '';   // redesenha já com o novo estado
         });
         $('#e-previa').disabled = !pronta; $('#f-previa').disabled = !(pronta && up); $('#b-previa').disabled = !pronta;
-        $('#e-previa').textContent = ent.previa ? 'Enviar a prévia de novo' : 'Enviar prévia ao cliente';
+        $('#e-previa').textContent = ent.previa ? 'Enviar de novo' : 'Enviar prévia ao cliente';
         $('#s-previa').className = 'stt' + (ent.previa ? ' ok' : ''); $('#s-previa').innerHTML = ent.previa ? IC.check + ' enviada ao cliente às ' + esc(hora(ent.previa)) : '';
         // 3 · vídeo
         const cv = $('#c-video');
