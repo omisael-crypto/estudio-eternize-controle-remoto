@@ -2,7 +2,7 @@
 // @name         Estúdio Eternize (completo)
 // @namespace    eternize.estudio.completo
 // @icon         https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/icone.png
-// @version      0.17.46
+// @version      0.17.47
 // @description  Mostra as fotos que o cliente enviou no chat da Leona, separa por pessoa e manda para o Estúdio Eternize.
 // @updateURL    https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/estudio-completo.user.js
 // @downloadURL  https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/estudio-completo.user.js
@@ -22,10 +22,10 @@
 // @connect      raw.githubusercontent.com
 // ==/UserScript==
 
-// Estúdio Eternize — controle remoto, versão 0.17.46 (gerado por leona/gerar.py)
+// Estúdio Eternize — controle remoto, versão 0.17.47 (gerado por leona/gerar.py)
 (function () {
 'use strict';
-const VERSAO_SCRIPT = '0.17.46';
+const VERSAO_SCRIPT = '0.17.47';
 // Faz o código da extensão (content.js) rodar no Tampermonkey: cria um "chrome" de mentira com as mesmas funções
 // (guardar dados, falar com o Estúdio deste computador). O código do menu é o MESMO da extensão.
 const chrome = (() => {
@@ -235,6 +235,8 @@ const chrome = (() => {
     check: ico('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 14),
     abre: ico('<path d="M9 6l6 6-6 6"/>', 12),
     fecha: ico('<path d="M6 9l6 6 6-6"/>', 12),
+    enviar: ico('<path d="M21 3 10.5 13.5M21 3l-6.8 18-3.7-7.5L3 9.8z"/>', 18),
+    girando: ico('<path d="M21 12a9 9 0 1 1-9-9"/>', 18),
   };
   const REC = window.SpeechRecognition || window.webkitSpeechRecognition || janelaPagina.SpeechRecognition || janelaPagina.webkitSpeechRecognition;
   let micAtivo = null;
@@ -589,6 +591,13 @@ const chrome = (() => {
     .pill.ok{color:#22d366}.pill.agora{color:#4c8dff}.pill.erro{color:#f2686a}
     .pill.ok::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
     .lin2{display:flex;gap:8px}
+    /* botão de enviar: texto curto (data-curto) quando a coluna é estreita, só o desenho quando é muito estreita (antes o texto passava por cima dos ícones) */
+    .col>.lin2{container-type:inline-size}
+    .env-b{padding:0 4px;overflow:hidden}.env-b .ic-so{display:none}
+    .env-b[data-fase=indo][disabled],.env-b[data-fase=feito][disabled]{opacity:.85}.env-b[data-fase=indo] .ic-so svg{animation:giro 1s linear infinite}
+    @container (max-width:350px){.env-b .longo{display:none}.env-b::after{content:attr(data-curto)}.env-b{font-size:.88rem}}
+    @container (max-width:262px){.env-b{padding:0}.env-b[data-fase=indo]{font-size:.8rem}}
+    @container (max-width:228px){.env-b::after{content:none}.env-b .ic-so{display:flex;align-items:center;justify-content:center}}
     .gr{flex:1;min-width:0;height:42px;border:1px solid #4c8dff;background:#4c8dff;color:#fff;border-radius:8px;font-size:.95rem;font-weight:700;cursor:pointer;white-space:nowrap}
     .gr:hover:not([disabled]){background:#3b7df0;border-color:#3b7df0}
     .gr.sec{background:#1d1d22;border-color:#2a2a31;color:#ececf0}.gr.sec:hover:not([disabled]){border-color:#4c8dff;background:#1d1d22}
@@ -628,7 +637,10 @@ const chrome = (() => {
     .gdet .cp:hover,.gdet .gx:hover{border-color:#4c8dff}
     .gdet .rost img{width:100%;display:block;border-radius:10px;border:1px solid #2a2a31;cursor:zoom-in}
     .gdet .avs{font-size:.8rem;color:#f0a030}
-    .rostzoom{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;cursor:zoom-out}.rostzoom img{max-width:94vw;max-height:94vh;border-radius:10px}
+    .rostzoom{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;cursor:zoom-out}.rostzoom img{width:96vw;height:96vh;object-fit:contain}
+    .rostzoom .x{position:absolute;top:12px;right:12px;width:40px;height:40px;border:1px solid #2a2c35;border-radius:10px;background:rgba(0,0,0,.6);color:#fff}
+    .foto .ampliar{position:absolute;right:4px;bottom:4px;width:28px;height:28px;padding:0;display:grid;place-items:center;border:1px solid rgba(255,255,255,.28);border-radius:8px;background:rgba(0,0,0,.65);color:#fff;cursor:zoom-in}
+    .foto .ampliar svg{width:15px;height:15px;transition:transform .2s}.foto .ampliar:hover{background:#4c8dff;border-color:#4c8dff}.foto .ampliar:hover svg{transform:scale(1.2)}
     .stt{font-size:.85rem;color:#8e8e9a;min-height:22px;line-height:1.3}.stt.ok{color:#22d366}.stt.bad{color:#f2686a}
     .andam .erro{color:#f2686a;font-size:.85rem}
     @media(max-width:1100px){.cols{grid-template-columns:1fr;grid-template-rows:none;overflow:auto}.col{display:flex;flex-direction:column;gap:10px}.col>*{grid-column:auto!important;grid-row:auto!important}.cartao{min-height:360px}}
@@ -640,6 +652,31 @@ const chrome = (() => {
   </div></div>`;
   const $ = s => sombra.querySelector(s);
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  // ---------- foto grande: tela cheia de verdade quando o navegador deixa; um clique ou Esc fecham ----------
+  const AMPLIAR = '<button type="button" class="ampliar" title="Ver em tela cheia" aria-label="Ver em tela cheia">' + IC.telaCheia + '</button>';
+  let fecharGrande = () => {};
+  function verGrande(src) {
+    fecharGrande();
+    const z = document.createElement('div'); z.className = 'rostzoom';
+    z.innerHTML = '<img alt="Foto em tela cheia"><button type="button" class="x" title="Fechar" aria-label="Fechar">' + IC.fecharG + '</button>';
+    z.firstChild.src = src;
+    const tecla = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fecharGrande(); } };
+    fecharGrande = () => {
+      fecharGrande = () => {};
+      document.removeEventListener('keydown', tecla, true);
+      if (sombra.fullscreenElement === z) document.exitFullscreen().catch(() => {});
+      z.remove();
+    };
+    z.onclick = () => fecharGrande();
+    document.addEventListener('keydown', tecla, true);
+    $('#veu').appendChild(z);   // dentro do painel: é o que leva o estilo (solta na página da Leona, a imagem não aparecia por cima)
+    if (z.requestFullscreen) z.requestFullscreen().then(() => { z.onfullscreenchange = () => { if (sombra.fullscreenElement !== z) fecharGrande(); }; }).catch(() => {});
+  }
+  sombra.addEventListener('click', e => {   // o botão no canto da foto só amplia: não escolhe a foto
+    const b = e.target && e.target.closest && e.target.closest('.ampliar'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const im = b.parentElement.querySelector('img'); if (im) verGrande(im.currentSrc || im.src);
+  }, true);
   // ---- Diário de ocorrências: manda ao Estúdio o que o editor clicou, o que o painel avisou e as mudanças de estado dos pedidos.
   // É só um registro (sem comandos de volta); serve para entender o que aconteceu quando algo "não funcionou". Sem nomes nem telefones de clientes.
   const diarioBuf = []; let diarioT = null;
@@ -1120,8 +1157,8 @@ const chrome = (() => {
     $('#corpo').innerHTML = `
       <div class="esq"><div class="sec-t"><h5>Fotos do cliente <span id="nfotos">(${fotosSel.length})</span></h5><button class="troca ${buscando ? 'buscando' : ''}" id="antigas">${rotuloBusca()}</button></div>
         <div class="sec-s">Clique numa foto para colocar na pessoa marcada.</div>
-        <div class="fotos">${fotosSel.map(f => `<div class="foto" data-f="${f.id}"><img src="${esc(f.src)}">${uso(f.id)}</div>`).join('') || '<div class="vazio">Nenhuma foto achada neste chat.</div>'}</div>
-        ${nossasSel.length ? `<div class="sec-t seg2"><h5>Prévias já enviadas (${nossasSel.length})</h5></div><div class="sec-s">Clique numa prévia para gerar só o vídeo dela.</div><div class="fotos">${nossasSel.map(f => `<div class="foto" data-pronta="${f.id}" style="${modoPronta && prontaSrc === f.src ? 'outline:2px solid #4c8dff' : ''}"><img src="${esc(f.src)}">${modoPronta && prontaSrc === f.src ? '<span class="uso">escolhida</span>' : ''}</div>`).join('')}</div>` : ''}</div>
+        <div class="fotos">${fotosSel.map(f => `<div class="foto" data-f="${f.id}"><img src="${esc(f.src)}">${uso(f.id)}${AMPLIAR}</div>`).join('') || '<div class="vazio">Nenhuma foto achada neste chat.</div>'}</div>
+        ${nossasSel.length ? `<div class="sec-t seg2"><h5>Prévias já enviadas (${nossasSel.length})</h5></div><div class="sec-s">Clique numa prévia para gerar só o vídeo dela.</div><div class="fotos">${nossasSel.map(f => `<div class="foto" data-pronta="${f.id}" style="${modoPronta && prontaSrc === f.src ? 'outline:2px solid #4c8dff' : ''}"><img src="${esc(f.src)}">${modoPronta && prontaSrc === f.src ? '<span class="uso">escolhida</span>' : ''}${AMPLIAR}</div>`).join('')}</div>` : ''}</div>
       <div class="dir" id="dir">
         ${modoPronta ? `<div class="avpr"><div class="l1"><span>Usando uma prévia já enviada</span><button class="troca" id="tirapronta">Cancelar</button></div><div class="l2">${prontaSrc ? 'Só o vídeo será gerado (sem gastar prévia).' : 'Escolha a prévia na coluna ao lado.'}</div></div>` : ''}
         <div class="passo"><b>1</b><span>Quantas pessoas?</span>${n === 2 || n === 3 ? `<button class="troca" id="juntos" aria-pressed="${emJuntos()}" title="As ${n === 3 ? 'três' : 'duas'} pessoas aparecem na mesma foto: cole uma foto só e diga quem faleceu" style="${emJuntos() ? 'background:#4c8dff;color:#fff;border-color:#4c8dff' : ''}">${IC.pessoas} Mesma foto</button>` : ''}</div>
@@ -1206,7 +1243,7 @@ const chrome = (() => {
   function atualizarFotos() {   // põe as fotos novas na lista sem mexer no resto do menu (quem está montando a homenagem não é atrapalhado)
     const el = $('.fotos'), h = $('.esq h5'); if (!el || !h) return;
     fotosSel = lerFotos();
-    el.innerHTML = fotosSel.map(f => `<div class="foto" data-f="${f.id}"><img src="${esc(f.src)}">${usoFoto(f.id)}</div>`).join('') || '<div class="vazio">Nenhuma foto achada neste chat.</div>';
+    el.innerHTML = fotosSel.map(f => `<div class="foto" data-f="${f.id}"><img src="${esc(f.src)}">${usoFoto(f.id)}${AMPLIAR}</div>`).join('') || '<div class="vazio">Nenhuma foto achada neste chat.</div>';
     const nf = $('#nfotos'); if (nf) nf.textContent = '(' + fotosSel.length + ')';
     ligarFotos();
   }
@@ -1385,7 +1422,17 @@ const chrome = (() => {
   }
 
   // ---------- devolver ao chat de origem ----------
-  let msgEnvio = '';
+  // O aviso do envio é DE CADA homenagem: o envio de uma cliente nunca aparece na tela de outra (30/11).
+  const avisosEnvio = new Map();   // pedido -> texto ('!' na frente = erro)
+  let telaEnvio = '';              // a homenagem que está na tela agora
+  const avisoDe = id => avisosEnvio.get(id) || '';
+  const diz = (id, texto) => { avisosEnvio.set(id, texto); if (id === telaEnvio) mostrarMsg(); };
+  // Um arquivo sobe uma vez só: enquanto envia (uns 30 s) o botão fica travado, e logo depois também (30/11: o 2º clique mandou o vídeo de novo).
+  const enviando = new Set(), enviadoEm = new Map(), PAUSA_ENVIADO = 8000;   // chaves "pedido:previa" / "pedido:video"
+  const recemEnviado = k => Date.now() - (enviadoEm.get(k) || 0) < PAUSA_ENVIADO;
+  const entregasDe = new Map();    // pedido -> o que o Estúdio já registrou como entregue
+  let repintarEnvio = () => {};    // a tela da homenagem redesenha os botões na hora
+  const jaSubiu = (id, tipo) => { enviadoEm.set(id + ':' + tipo, Date.now()); repintarEnvio(); };
   const chaveChat = ch => 'leona_' + ch;
   // Cada chat guarda a lista das suas homenagens (a mais nova primeiro, até 20). O pedido em si fica no Estúdio.
   const chaveHist = ch => 'hist_' + ch;
@@ -1462,13 +1509,14 @@ const chrome = (() => {
           for (const x of ['previa', 'video']) { try { tentou[x] = !!(await chrome.storage.local.get('lock_' + id + '_' + x))['lock_' + id + '_' + x]; } catch (e) { tentou[x] = true; } }
           const querVideo = alvo === 'video' && d.direto !== false;
           const vez = pronta && !ent.previa && !tentou.previa ? 'previa' : querVideo && videoPronto && !ent.video && !tentou.video ? 'video' : '';
-          if (vez && !tentando.has(id)) {   // não precisa do chat aberto: o envio vai direto pela API da Leona
+          if (vez && !tentando.has(id) && !enviando.has(id + ':' + vez) && !enviadoEm.has(id + ':' + vez)) {   // não precisa do chat aberto: o envio vai direto pela API da Leona
             tentando.add(id);
             try {
               await chrome.storage.local.set({ ['lock_' + id + '_' + vez]: Date.now() });   // uma tentativa só por arquivo (e só uma aba envia): se falhar, o botão Enviar da tela continua valendo
-              entregasAtual = ent;
-              try { await devolver(id, ch, vez, false, true); } catch (e) {}
-              try { toast(msgEnvio.startsWith('!') ? msgEnvio.slice(1) : 'Chat #' + ch + ': ' + msgEnvio); } catch (e) {}
+              entregasDe.set(id, ent);
+              let foi = false;
+              try { foi = await devolver(id, ch, vez, false, true); } catch (e) {}
+              try { const m = avisoDe(id); if (foi && m) toast(m.startsWith('!') ? m.slice(1) : 'Chat #' + ch + ': ' + m); } catch (e) {}
             } catch (e) {}
             tentando.delete(id);
           } else if (!vez && (ent.previa || tentou.previa) && (!querVideo || ent.video || tentou.video)) {   // não falta nada: desliga
@@ -1519,7 +1567,7 @@ const chrome = (() => {
     const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
-  let autoEnviar = true, entregasAtual = {};
+  let autoEnviar = true;
   try {
     chrome.storage.local.get({ autoEnviar: true }).then(c => { autoEnviar = c.autoEnviar !== false; });
     chrome.storage.onChanged.addListener(ch => { if (ch.autoEnviar) autoEnviar = ch.autoEnviar.newValue !== false; });
@@ -1543,7 +1591,19 @@ const chrome = (() => {
   }
 
   const ocupado = d => { try { janelaPagina.__estudioOcupado = Math.max(0, (janelaPagina.__estudioOcupado || 0) + d); } catch (e) {} };   // o carregador não recarrega a Leona enquanto envia
-  async function devolver(...a) { ocupado(1); try { return await devolverReal(...a); } finally { ocupado(-1); } }
+  // Devolve true quando fez algo; false quando o mesmo arquivo já está subindo ou acabou de subir. forcar = envio automático (nunca repete).
+  async function devolver(id, chatId, tipo, soBaixar, forcar) {
+    const k = id + ':' + tipo;
+    if (!soBaixar) {
+      if (enviando.has(k) || recemEnviado(k) || (forcar && enviadoEm.has(k))) return false;
+      enviando.add(k); repintarEnvio();
+    }
+    ocupado(1);
+    try {
+      if (!soBaixar && !forcar) { try { await chrome.storage.local.set({ ['lock_' + id + '_' + tipo]: Date.now() }); } catch (e) {} }   // envio à mão: o automático (desta ou de outra aba) não manda por cima
+      await devolverReal(id, chatId, tipo, soBaixar, forcar); return true;
+    } finally { ocupado(-1); if (!soBaixar) { enviando.delete(k); repintarEnvio(); } }
+  }
   // Envio direto pela API da Leona (o mesmo que o clipe faz): sobe o arquivo e posta a mensagem no chat PELO NÚMERO, então funciona
   // com qualquer chat aberto (ou nenhum). O editor pode largar o pedido, ir para o próximo cliente, e a homenagem sai sozinha.
   const API_LEONA = 'https://apiaws.leonasolutions.io/api/v1';
@@ -1664,50 +1724,53 @@ const chrome = (() => {
   }
   async function devolverReal(id, chatId, tipo, soBaixar, forcar) {
     const nomeTipo = tipo === 'video' ? 'o vídeo' : 'a prévia';
+    const enviei = async () => {   // subiu: trava o botão, registra no Estúdio e dispara o fluxo da Leona
+      const jaTinha = !!(entregasDe.get(id) || {})[tipo];
+      jaSubiu(id, tipo);
+      chrome.runtime.sendMessage({ tipo: 'entregue', id, arquivo: tipo }); diz(id, 'Enviei ' + nomeTipo + ' ao cliente.');
+      const extra = tipo !== 'video' ? await dispararFluxoPrevia(id, chatId) : jaTinha ? '' : await dispararFluxoFinal(id, chatId);
+      diz(id, avisoDe(id) + extra);
+    };
     try {
       if (!soBaixar && (forcar || autoEnviar)) {   // envio automático: direto pela API, com qualquer chat aberto
-        msgEnvio = 'Buscando ' + nomeTipo + ' no Estúdio…'; mostrarMsg();
+        diz(id, 'Buscando ' + nomeTipo + ' no Estúdio…');
         const file = await pegarArquivo(id, tipo);
         try {
-          msgEnvio = 'Enviando ' + nomeTipo + ' ao cliente…'; mostrarMsg();
+          diz(id, 'Enviando ' + nomeTipo + ' ao cliente…');
           await enviarPelaApi(chatId, file, tipo);
-          const jaTinha = !!(entregasAtual && entregasAtual[tipo]);
-          chrome.runtime.sendMessage({ tipo: 'entregue', id, arquivo: tipo }); msgEnvio = 'Enviei ' + nomeTipo + ' ao cliente.';
-          if (tipo === 'video' && !jaTinha) { msgEnvio += await dispararFluxoFinal(id, chatId); }
-          if (tipo !== 'video') { msgEnvio += await dispararFluxoPrevia(id, chatId); }
+          await enviei();
           return;
         } catch (e) {
-          if (chatAtual().id !== chatId) { msgEnvio = '!Não consegui enviar ' + nomeTipo + ' ao chat #' + chatId + ': ' + (e && e.message || e) + ' Abra esse chat e use o botão Enviar.'; return; }
+          if (chatAtual().id !== chatId) { diz(id, '!Não consegui enviar ' + nomeTipo + ' ao chat #' + chatId + ': ' + (e && e.message || e) + ' Abra esse chat e use o botão Enviar.'); return; }
           console.warn('[Estúdio] envio direto falhou, tentando pela tela:', e);   // chat aberto: tenta pelo jeito antigo
         }
       }
-      if (!soBaixar && chatAtual().id !== chatId) { msgEnvio = '!Este pedido é do chat #' + chatId + '. Abra esse chat para colocar ' + nomeTipo + ' nele.'; return; }
-      msgEnvio = 'Buscando ' + nomeTipo + ' no Estúdio…'; mostrarMsg();
+      if (!soBaixar && chatAtual().id !== chatId) { diz(id, '!Este pedido é do chat #' + chatId + '. Abra esse chat para colocar ' + nomeTipo + ' nele.'); return; }
+      diz(id, 'Buscando ' + nomeTipo + ' no Estúdio…');
       const file = await pegarArquivo(id, tipo);
-      if (soBaixar) { baixarArquivo(file); msgEnvio = 'Arquivo baixado.'; return; }
-      if (false) { msgEnvio = 'Cancelado: nada foi enviado.'; return; }
+      if (soBaixar) { baixarArquivo(file); diz(id, 'Arquivo baixado.'); return; }
       const como = anexar(file);
-      if (!como) { baixarArquivo(file); msgEnvio = '!Não achei onde anexar nesta tela da Leona. Baixei o arquivo: anexe pelo clipe.'; return; }
+      if (!como) { baixarArquivo(file); diz(id, '!Não achei onde anexar nesta tela da Leona. Baixei o arquivo: anexe pelo clipe.'); return; }
       if (!autoEnviar && !forcar) {
         chrome.runtime.sendMessage({ tipo: 'entregue', id, arquivo: tipo });
-        msgEnvio = 'Coloquei ' + nomeTipo + ' no chat. Confira e aperte enviar.'; return;
+        diz(id, 'Coloquei ' + nomeTipo + ' no chat. Confira e aperte enviar.'); return;
       }
-      msgEnvio = 'Anexado. Apertando enviar…'; mostrarMsg();
+      diz(id, 'Anexado. Apertando enviar…');
       const res = await apertarEnviar(chatId, tipo === 'video' ? 25000 : 12000);
-      if (res === 'ok') { const jaTinha = !!(entregasAtual && entregasAtual[tipo]); chrome.runtime.sendMessage({ tipo: 'entregue', id, arquivo: tipo }); msgEnvio = 'Enviei ' + nomeTipo + ' ao cliente.'; if (tipo === 'video' && !jaTinha) msgEnvio += await dispararFluxoFinal(id, chatId); if (tipo !== 'video') msgEnvio += await dispararFluxoPrevia(id, chatId); }
-      else if (res === 'chat') msgEnvio = '!Você trocou de chat antes de enviar. Nada foi enviado ao cliente errado; volte ao chat #' + chatId + ' e tente de novo.';
-      else msgEnvio = '!Anexei ' + nomeTipo + ', mas não achei o botão Enviar. Aperte você.';
+      if (res === 'ok') await enviei();
+      else if (res === 'chat') diz(id, '!Você trocou de chat antes de enviar. Nada foi enviado ao cliente errado; volte ao chat #' + chatId + ' e tente de novo.');
+      else diz(id, '!Anexei ' + nomeTipo + ', mas não achei o botão Enviar. Aperte você.');
     } catch (e) {
-      msgEnvio = '!' + (e && e.message || e);
-    } finally { mostrarMsg(); }
+      diz(id, '!' + (e && e.message || e));
+    }
   }
   function mostrarMsg() {
     const el = $('#msgenv'); if (!el) return;
-    const txt = msgEnvio.replace(/^!/, ''), tipo = msgEnvio.startsWith('!') ? 'bad' : /…/.test(txt) ? 'indo' : 'ok';
+    const m = avisoDe(telaEnvio), txt = m.replace(/^!/, ''), tipo = m.startsWith('!') ? 'bad' : /…/.test(txt) ? 'indo' : 'ok';
     const desenho = { indo: '<path d="M21 12a9 9 0 1 1-9-9"/>', ok: '<path pathLength="1" d="M4 12.5l5 5L20 6.5"/>', bad: '<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/>' }[tipo];
     const novo = txt ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + desenho + '</svg><span>' + esc(txt) + '</span>' : '';
     el.className = 'aviso envst ' + tipo; el.setAttribute('role', 'status');
-    if (el.dataset.t !== msgEnvio) { el.dataset.t = msgEnvio; el.innerHTML = novo; }   // só redesenha se mudou, para a animação não recomeçar
+    if (el.dataset.t !== m) { el.dataset.t = m; el.innerHTML = novo; }   // só redesenha se mudou, para a animação não recomeçar
   }
 
   // ---------- andamento: a tela de detalhe do Estúdio, adaptada à extensão ----------
@@ -1737,7 +1800,7 @@ const chrome = (() => {
   };
   const letrasDe = c => { const m = /^\d-([fv]+)$/.exec(c || ''); return m ? m[1].split('') : (({ '1p': ['f'], '2f': ['f', 'f'], '1f2v': ['f', 'v'], '1v2f': ['v', 'f'] })[c] || ['f']); };
   const casoDas = L => !L.includes('f') ? '' : L.length === 1 ? '1p' : L.length === 2 ? (L[0] === 'f' ? (L[1] === 'f' ? '2f' : '1f2v') : '1v2f') : L.length + '-' + L.join('');
-  const fecharMais = () => { const j = $('#mopd'); if (j) j.remove(); };
+  const fecharMais = () => { fecharGrande(); const j = $('#mopd'); if (j) j.remove(); };
   async function maisOpcoes(base, casoTela, thumbs, mandar) {   // base: o pedido guardado; casoTela: marcação escolhida na tela; mandar(ped, direto, fala): envia
     if ($('#mopd')) return;
     const aniversario = /^aniv-/.test(base.caso || ''), juntosPed = !!base.juntos, o = base.opcoes || {};
@@ -1838,6 +1901,16 @@ const chrome = (() => {
     clearInterval(relogio);
     fecharMais();
     previas[id] = previas[id] || {};
+    // botão de enviar: "Enviando…" travado enquanto sobe, "Enviado" por uns segundos, depois "de novo". Em tela estreita o CSS mostra o texto curto (data-curto) ou só o desenho.
+    const botaoEnvio = (sel, tipo, pronto, entregue, longo, deNovo) => {
+      const k = id + ':' + tipo, b = $(sel), feito = recemEnviado(k), indo = !feito && enviando.has(k), jaFoi = entregue || enviadoEm.has(k);
+      const [t, curto, desenho] = feito ? ['Enviado', 'Enviado', IC.check] : indo ? ['Enviando…', 'Enviando…', IC.girando] : [jaFoi ? deNovo : longo, jaFoi ? 'Reenviar' : 'Enviar', IC.enviar];
+      if (b.dataset.rot !== t) {
+        b.dataset.rot = t; b.dataset.curto = curto; b.dataset.fase = feito ? 'feito' : indo ? 'indo' : ''; b.title = t; b.setAttribute('aria-label', t);
+        b.innerHTML = '<span class="longo">' + t + '</span><span class="ic-so">' + desenho + '</span>';
+      }
+      b.disabled = feito || indo || !pronto;
+    };
     const nomeChat = chatAtual().nome;
     $('#paises').hidden = true;   // o bolo só vale ao montar um pedido novo
     $('#corpo').innerHTML = `<div class="andam">
@@ -1853,16 +1926,18 @@ const chrome = (() => {
           <div class="stt" id="r-msg"></div></section>
         <section class="col"><div class="ct"><span>2 · Prévia · cliente</span><span id="p-pill"></span></div>
           <div class="cartao" id="c-previa"></div>
-          <div class="lin2"><button class="gr" id="e-previa" disabled>Enviar prévia ao cliente</button><button class="gr sec ic" id="f-previa" title="Tela cheia" aria-label="Tela cheia" disabled>${IC.telaCheia}</button><button class="gr sec ic" id="b-previa" title="Baixar a prévia" aria-label="Baixar" disabled>${IC.baixar}</button><button class="gr sec ic abre" data-abre="2" aria-expanded="false" title="Refazer" aria-label="Refazer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg></button></div>
+          <div class="lin2"><button class="gr env-b" id="e-previa" data-curto="Enviar" disabled><span class="longo">Enviar prévia ao cliente</span></button><button class="gr sec ic" id="f-previa" title="Tela cheia" aria-label="Tela cheia" disabled>${IC.telaCheia}</button><button class="gr sec ic" id="b-previa" title="Baixar a prévia" aria-label="Baixar" disabled>${IC.baixar}</button><button class="gr sec ic abre" data-abre="2" aria-expanded="false" title="Refazer" aria-label="Refazer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg></button></div>
           <div class="stt" id="s-previa"></div>
           <div class="pop" data-pop="2" hidden><button class="gr sec" id="r2-previa" title="Gera uma prévia nova a partir das fotos originais (não pede vídeo)">Refazer só a prévia</button></div></section>
         <section class="col"><div class="ct"><span id="v-tit">3 · Vídeo</span><span id="v-pill"></span></div>
           <div class="cartao" id="c-video"></div>
-          <div class="lin2"><button class="gr" id="e-video" disabled>Enviar vídeo ao cliente</button><button class="gr sec ic" id="f-video" title="Tela cheia" aria-label="Tela cheia" disabled>${IC.telaCheia}</button><button class="gr sec ic" id="b-video" title="Baixar o vídeo" aria-label="Baixar" disabled>${IC.baixar}</button><button class="gr sec ic abre" data-abre="3" aria-expanded="false" title="Refazer" aria-label="Refazer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg></button></div>
+          <div class="lin2"><button class="gr env-b" id="e-video" data-curto="Enviar" disabled><span class="longo">Enviar vídeo ao cliente</span></button><button class="gr sec ic" id="f-video" title="Tela cheia" aria-label="Tela cheia" disabled>${IC.telaCheia}</button><button class="gr sec ic" id="b-video" title="Baixar o vídeo" aria-label="Baixar" disabled>${IC.baixar}</button><button class="gr sec ic abre" data-abre="3" aria-expanded="false" title="Refazer" aria-label="Refazer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg></button></div>
           <div class="stt" id="s-video"></div>
           <div class="pop" data-pop="3" hidden><button class="gr sec" id="r2-video" title="Gera um vídeo novo com a MESMA prévia, sem gerar prévia nova">Refazer só o vídeo</button></div></section>
       </div>
       <aside class="gdet" id="gdet" hidden></aside><div class="rodape"><div id="erro"></div><div class="dicac" id="dicaenv"></div><div id="msgenv" class="aviso"></div></div></div>`;
+    telaEnvio = id;
+    repintarEnvio = () => { if (telaEnvio === id && ultimaPintura && dados) ultimaPintura(); };
     // ícone de refazer em cada coluna: as opções abrem por cima da imagem daquela coluna, sem encolher a tela
     const poeRef = (n, ver) => { const p = $('[data-pop="' + n + '"]'), b = $('[data-abre="' + n + '"]'); if (!p || !b) return; p.hidden = !ver; b.setAttribute('aria-expanded', ver ? 'true' : 'false'); };
     $('#corpo').querySelectorAll('[data-abre]').forEach(b => { b.onclick = () => { const n = b.dataset.abre, ver = $('[data-pop="' + n + '"]').hidden; ['1', '2', '3'].forEach(x => poeRef(x, ver && x === n)); }; });
@@ -1928,7 +2003,7 @@ const chrome = (() => {
       if (!h.includes('class="cel"')) h += '<div class="cel"><div class="mut">Ainda não há detalhes. Os prompts aparecem assim que a prévia começa a ser gerada, e os tempos quando o vídeo fica pronto.</div></div>';
       const rol = g.scrollTop; g.innerHTML = h; g.scrollTop = rol;
       const x = g.querySelector('#gavx'); if (x) x.onclick = () => { gaveta = false; pintaGaveta(); };
-      g.querySelectorAll('.rost img').forEach(im => { im.onclick = () => { const z = document.createElement('div'); z.className = 'rostzoom'; z.innerHTML = '<img>'; z.firstChild.src = im.src; z.onclick = () => z.remove(); document.body.appendChild(z); }; });
+      g.querySelectorAll('.rost img').forEach(im => { im.onclick = () => verGrande(im.src); });
       g.querySelectorAll('[data-vp]').forEach(b => { b.onclick = () => { aberto[b.dataset.vp] = !aberto[b.dataset.vp]; pintaGaveta(); }; });
       g.querySelectorAll('[data-cp]').forEach(b => { b.onclick = () => { const tx = (promptsPed[b.dataset.cp] || {}).texto || ''; navigator.clipboard.writeText(tx).then(() => { b.textContent = 'Copiado'; setTimeout(() => { b.textContent = 'Copiar'; }, 1500); }).catch(() => {}); }; });
     };
@@ -1994,7 +2069,7 @@ const chrome = (() => {
       { const sg = [d.estado, d.previa && d.previa.estado, d.video && d.video.estado, d.video && d.video.id, d.erro || (d.previa && d.previa.erro) || (d.video && d.video.erro) || ''].join('|');
         if (sg !== sigDiario) { sigDiario = sg; diario('estado', { id, e: d.estado, p: d.previa && d.previa.estado, v: d.video && d.video.estado, vid: d.video && d.video.id, ori: d.video && d.video.prompt_origem, er: d.erro || (d.previa && d.previa.erro) || (d.video && d.video.erro) || '' }); } }
       if (corrPendente && d.previa && d.previa.id && d.previa.id !== 'pronta' && d.previa.estado === 'pronto') { const tc = corrPendente; corrPendente = ''; pedirCorrecao(d.previa.id, tc, null); }   // a prévia ficou pronta: gera o vídeo com a correção guardada
-      entregasAtual = d.entregas || {};
+      entregasDe.set(id, d.entregas || {});
       const direto = d.direto !== false, ent = d.entregas || {};
       const pronta = !!(d.previa && (d.previa.estado === 'pronto' || d.previa.estado === 'pronta'));
       const videoPronto = !!(direto && d.video && d.video.estado === 'pronto');
@@ -2065,8 +2140,7 @@ const chrome = (() => {
           if (!r || !r.ok) cp.querySelectorAll('[data-rep]').forEach(x => { x.disabled = false; });
           else cp.dataset.sig = '';   // redesenha já com o novo estado
         });
-        $('#e-previa').disabled = !pronta; $('#f-previa').disabled = !(pronta && up); $('#b-previa').disabled = !pronta;
-        $('#e-previa').textContent = ent.previa ? 'Enviar de novo' : 'Enviar prévia ao cliente';
+        botaoEnvio('#e-previa', 'previa', pronta, ent.previa, 'Enviar prévia ao cliente', 'Enviar de novo'); $('#f-previa').disabled = !(pronta && up); $('#b-previa').disabled = !pronta;
         $('#s-previa').className = 'stt' + (ent.previa ? ' ok' : ''); { const h = ent.previa ? '<span class="env">' + IC.check + ' Enviada ao cliente às ' + esc(hora(ent.previa)) + '</span>' : '', e = $('#s-previa'); if (e.dataset.h !== h) { e.dataset.h = h; e.innerHTML = h; } }
         // 3 · vídeo
         const cv = $('#c-video');
@@ -2085,8 +2159,7 @@ const chrome = (() => {
               : '<div class="espera">O vídeo começa quando a prévia ficar pronta.</div>';
             ligaPlayer(); }
           if (ve === 'agora') { const tb = cv.querySelector('.espera b'); const t = cron('video', d.video.inicio); if (tb && tb.textContent !== t) tb.textContent = t; }
-          $('#e-video').disabled = !videoPronto; $('#f-video').disabled = !(videoPronto && uv); $('#b-video').disabled = !videoPronto;
-          $('#e-video').textContent = ent.video ? 'Enviar o vídeo de novo' : 'Enviar vídeo ao cliente';
+          botaoEnvio('#e-video', 'video', videoPronto, ent.video, 'Enviar vídeo ao cliente', 'Enviar o vídeo de novo'); $('#f-video').disabled = !(videoPronto && uv); $('#b-video').disabled = !videoPronto;
           $('#s-video').className = 'stt' + (ent.video ? ' ok' : ''); $('#s-video').innerHTML = (ent.video ? '<span class="env">' + IC.check + ' Enviado ao cliente às ' + esc(hora(ent.video)) + '</span>' : '') + '';
           if (videoPronto && d.video && d.video.id) { ultimoVideo = { id: d.video.id, aval: d.video.aval || '', perguntar: d.perguntar_antes !== false }; pintarAval(d.video.id, d.video.aval || ''); }
         }
@@ -2100,10 +2173,16 @@ const chrome = (() => {
       const velhoTela = !!(d.inicio && Date.now() / 1000 - d.inicio > 3 * 3600);
       if (videoPronto || (!direto && pronta) || (erro && velhoTela)) clearInterval(relogio);
     };
-    $('#e-previa').onclick = () => devolver(id, chatId, 'previa', false);
+    // envio à mão: se terminar quando outra cliente (ou nada) estiver na tela, avisa por cima, com o número do chat
+    const mandar = async tipo => {
+      if (!await devolver(id, chatId, tipo, false)) return;
+      const m = avisoDe(id);
+      if (m && (telaEnvio !== id || !$('#veu').classList.contains('on'))) toast(m.startsWith('!') ? m.slice(1) : 'Chat #' + chatId + ': ' + m);
+    };
+    $('#e-previa').onclick = () => mandar('previa');
     $('#b-previa').onclick = () => devolver(id, chatId, 'previa', true);
     $('#f-previa').onclick = () => tela(null, '#im-previa');
-    $('#e-video').onclick = () => devolver(id, chatId, 'video', false);
+    $('#e-video').onclick = () => mandar('video');
     $('#b-video').onclick = () => devolver(id, chatId, 'video', true);
     $('#f-video').onclick = () => tela(null, '#im-video');
     // refazer: manda o mesmo pedido de novo (com o caso escolhido, na foto única), igual aos botões da primeira coluna do Estúdio
@@ -2262,7 +2341,7 @@ const chrome = (() => {
     for (let i = 0; i < 14; i++) { lembrar(); if (Date.now() - chatDesde >= ESTAVEL_MS) break; await esperar(200); }   // acabou de trocar de contato: espera a Leona terminar de redesenhar
     chatPainel = chatAtual();
     fotosSel = lerFotos();
-    pessoas = []; aniv = false; juntos = false; jq = '2f'; ativa = 0; mais = false; ajuste = ''; msg = ''; msgEnvio = ''; if (ed) fecharEditor();
+    pessoas = []; aniv = false; juntos = false; jq = '2f'; ativa = 0; mais = false; ajuste = ''; msg = ''; telaEnvio = ''; if (ed) fecharEditor();
     setN(1);
     $('#veu').classList.add('on');
     const ch = chatPainel.id;
@@ -2408,7 +2487,7 @@ const chrome = (() => {
   setInterval(() => {   // o painel é de UM contato: se a Leona mudar de chat com ele aberto, fecha (o rascunho já ficou guardado no contato certo)
     if (!$('#veu').classList.contains('on') || !chatPainel.id) { trocas = 0; return; }
     const atual = chatAtual().id;
-    if (atual && atual !== chatPainel.id) { if (++trocas >= 2) { trocas = 0; $('#veu').classList.remove('on'); toast('Você mudou de contato: fechei o painel para não misturar as fotos. Abra o Estúdio de novo no contato certo.'); } } else trocas = 0;
+    if (atual && atual !== chatPainel.id) { if (++trocas >= 2) { trocas = 0; fecharGrande(); $('#veu').classList.remove('on');toast('Você mudou de contato: fechei o painel para não misturar as fotos. Abra o Estúdio de novo no contato certo.'); } } else trocas = 0;
   }, 600);
   $('#fechar').onclick = () => $('#veu').classList.remove('on');
   $('#aniv').onclick = () => { aniv = !aniv; if (aniv) setN(1); msg = ''; desenhar(); };   // aniversário é sempre 1 pessoa
