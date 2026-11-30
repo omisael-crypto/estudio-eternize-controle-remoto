@@ -2,7 +2,7 @@
 // @name         Estúdio Eternize (completo)
 // @namespace    eternize.estudio.completo
 // @icon         https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/icone.png
-// @version      0.17.45
+// @version      0.17.46
 // @description  Mostra as fotos que o cliente enviou no chat da Leona, separa por pessoa e manda para o Estúdio Eternize.
 // @updateURL    https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/estudio-completo.user.js
 // @downloadURL  https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/estudio-completo.user.js
@@ -22,10 +22,10 @@
 // @connect      raw.githubusercontent.com
 // ==/UserScript==
 
-// Estúdio Eternize — controle remoto, versão 0.17.45 (gerado por leona/gerar.py)
+// Estúdio Eternize — controle remoto, versão 0.17.46 (gerado por leona/gerar.py)
 (function () {
 'use strict';
-const VERSAO_SCRIPT = '0.17.45';
+const VERSAO_SCRIPT = '0.17.46';
 // Faz o código da extensão (content.js) rodar no Tampermonkey: cria um "chrome" de mentira com as mesmas funções
 // (guardar dados, falar com o Estúdio deste computador). O código do menu é o MESMO da extensão.
 const chrome = (() => {
@@ -536,6 +536,7 @@ const chrome = (() => {
     .col>.pop{grid-row:2;align-self:end;z-index:4;display:flex;flex-direction:column;gap:8px;margin:6px;padding:10px;background:#17181f;border:1px solid #2a2c35;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.6);max-height:calc(100% - 12px);overflow:auto}.col>.pop[hidden]{display:none}.pop>*{flex:none}
     .col:nth-child(1)>.pop{grid-column:1}.col:nth-child(2)>.pop{grid-column:2}.col:nth-child(3)>.pop{grid-column:3}
     .jqs-l:empty,.aj:empty{display:none}
+    .dh .chv.auto{margin:0 0 0 auto;white-space:nowrap}.dh .chv.auto+.bt{margin-left:0}
     .mop .mopc .gr{font-size:13px}
     .pop:not(.comcorr)>.aj,.pop:not(.comcorr)>.cor{display:none}
     .mopc{display:flex;flex-direction:column;gap:6px;border-top:1px solid #2a2c35;padding-top:10px}.mopc label{font-size:12px;color:#9aa0b2}.mopc input{width:100%;box-sizing:border-box;height:36px;padding:0 10px;background:#16161a;border:1px solid #2a2c35;border-radius:8px;color:#ececf0;font:inherit;font-size:13px}
@@ -1133,7 +1134,7 @@ const chrome = (() => {
         ${mais || modoPronta ? `<div class="aj"><label for="aj">${modoPronta ? 'Quer mudar algo no vídeo? (opcional)' : 'Quer mudar algo?'}</label><div style="display:flex;gap:8px;align-items:center"><input id="aj" maxlength="500" placeholder="${modoPronta ? 'Ex.: sem Jesus, ou tirar o copo da mão' : 'Ex.: tirar o copo da mão'}" value="${esc(ajuste)}" style="flex:1">${REC ? '<button class="micb" id="ajmic" type="button" title="Falar em vez de escrever" aria-label="Falar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>' : ''}</div><div id="micmsg" class="aviso" style="display:none"></div></div>` : ''}
         <div class="passo" style="margin-top:14px"><b>${modoPronta && n < 2 ? 2 : 3}</b><span>Gerar</span></div>
         <div class="dicac">${dica()}</div>
-        <label class="chv" title="Ligada: só aparecem os botões 'e enviar' (quando o arquivo fica pronto, vai sozinho para o cliente, mesmo que você já esteja em outro chat). Desligada: só aparecem os botões comuns e você envia à mão."><input type="checkbox" id="chaveauto" ${autoEnvio ? 'checked' : ''}><i></i><span>Envio automático ao cliente</span></label>
+        <label class="chv" title="Ligada: só aparecem os botões 'e enviar' (a prévia e o vídeo, quando ficam prontos, vão sozinhos para o cliente, mesmo que você já esteja em outro chat). Desligada: só aparecem os botões comuns e você envia à mão."><input type="checkbox" id="chaveauto" ${autoEnvio ? 'checked' : ''}><i></i><span>Envio automático ao cliente</span></label>
         ${casoDe() && !modoPronta ? '<button class="maisop" id="meuprompt" title="Seu texto do vídeo só para você (não muda o padrão dos outros)">Meu prompt</button>' : ''}
         <div class="bgrid">
           <button class="go" id="gdireto" ${ok ? '' : 'disabled'}>${modoPronta ? (autoEnvio ? 'Gerar só o vídeo e enviar' : 'Gerar só o vídeo') : (aniv ? (autoEnvio ? 'Gerar aniversário e enviar' : 'Gerar aniversário') : (autoEnvio ? 'Gerar homenagem e enviar' : 'Gerar homenagem'))}</button>
@@ -1453,29 +1454,27 @@ const chrome = (() => {
         const vendo = $('#veu').classList.contains('on') && chatAtual().id === ch;
         let novo = videoPronto ? 'video' : pronta ? 'previa' : '';
         if (novo && !vendo && avisos[ch] !== novo && !(avisos[ch] === 'video')) { avisos[ch] = novo; try { chrome.storage.local.set({ ['aviso_' + ch]: novo }); } catch (e) {} }
-        // envio automático ("... e enviar"): quando o arquivo escolhido fica pronto e o chat está aberto, vai sozinho para o cliente
+        // envio automático: 'previa' manda só a prévia; 'video' ("Gerar homenagem e enviar") manda a prévia e depois o vídeo, cada um quando fica pronto
         let alvo = ''; try { alvo = (await chrome.storage.local.get('auto_' + id))['auto_' + id] || ''; } catch (e) {}
-        if (alvo === 'video') { try { chrome.storage.local.remove('auto_' + id); } catch (e) {} alvo = ''; }   // o vídeo NÃO vai sozinho: o editor confere e clica em Enviar
         if (alvo) {
-          const vidAv = d.video && d.video.id ? ((d.video.id in avalLocal) ? avalLocal[d.video.id] : (d.video.aval || '')) : '';
-          const pronto = alvo === 'video' ? (videoPronto && (vidAv === 'certo' || d.perguntar_antes === false)) : pronta;   // o vídeo só vai sozinho depois que o editor marca "Deu certo"
           if (erro) { try { chrome.storage.local.remove('auto_' + id); } catch (e) {} vigia.delete(ch); continue; }
-          if (pronto && !tentando.has(id)) {   // não precisa do chat aberto: o envio vai direto pela API da Leona
+          const ent = d.entregas || {}, tentou = {};
+          for (const x of ['previa', 'video']) { try { tentou[x] = !!(await chrome.storage.local.get('lock_' + id + '_' + x))['lock_' + id + '_' + x]; } catch (e) { tentou[x] = true; } }
+          const querVideo = alvo === 'video' && d.direto !== false;
+          const vez = pronta && !ent.previa && !tentou.previa ? 'previa' : querVideo && videoPronto && !ent.video && !tentou.video ? 'video' : '';
+          if (vez && !tentando.has(id)) {   // não precisa do chat aberto: o envio vai direto pela API da Leona
             tentando.add(id);
-            let livre = true;   // outra aba da Leona aberta também vigia: só uma envia
-            try { const lk = (await chrome.storage.local.get('lock_' + id))['lock_' + id]; if (lk && Date.now() - lk < 10 * 60 * 1000) livre = false; else await chrome.storage.local.set({ ['lock_' + id]: Date.now() }); } catch (e) {}
-            if (livre) {
-              try { chrome.storage.local.remove('auto_' + id); } catch (e) {}   // uma tentativa só: se falhar, o botão Enviar da tela continua valendo (nada é enviado duas vezes)
-              if (!(d.entregas && d.entregas[alvo])) {
-                entregasAtual = d.entregas || {};
-                try { await devolver(id, ch, alvo, false, true); } catch (e) {}
-                try { toast(msgEnvio.startsWith('!') ? msgEnvio.slice(1) : 'Chat #' + ch + ': ' + msgEnvio); } catch (e) {}
-              }
-              vigia.delete(ch);
-            }
+            try {
+              await chrome.storage.local.set({ ['lock_' + id + '_' + vez]: Date.now() });   // uma tentativa só por arquivo (e só uma aba envia): se falhar, o botão Enviar da tela continua valendo
+              entregasAtual = ent;
+              try { await devolver(id, ch, vez, false, true); } catch (e) {}
+              try { toast(msgEnvio.startsWith('!') ? msgEnvio.slice(1) : 'Chat #' + ch + ': ' + msgEnvio); } catch (e) {}
+            } catch (e) {}
             tentando.delete(id);
+          } else if (!vez && (ent.previa || tentou.previa) && (!querVideo || ent.video || tentou.video)) {   // não falta nada: desliga
+            try { chrome.storage.local.remove('auto_' + id); } catch (e) {} vigia.delete(ch);
           }
-          continue;   // com envio automático pendente, continua vigiando até o chat abrir
+          continue;   // com envio automático pendente, continua vigiando
         }
         if (videoPronto || erro || (d.direto === false && pronta)) vigia.delete(ch);
       }
@@ -1842,7 +1841,7 @@ const chrome = (() => {
     const nomeChat = chatAtual().nome;
     $('#paises').hidden = true;   // o bolo só vale ao montar um pedido novo
     $('#corpo').innerHTML = `<div class="andam">
-      <div class="dh"><h3 id="d-nome">Homenagem</h3><select id="d-hist" hidden aria-label="Homenagens deste chat" title="Homenagens deste chat"></select><small id="d-sub">Chat #${esc(chatId)}${nomeChat ? ' · ' + esc(nomeChat) : ''}</small><button class="bt" id="detalhes" aria-expanded="false" title="Tempos e textos usados">Detalhes</button><button class="bt" id="novo">Nova homenagem neste chat</button></div>
+      <div class="dh"><h3 id="d-nome">Homenagem</h3><select id="d-hist" hidden aria-label="Homenagens deste chat" title="Homenagens deste chat"></select><small id="d-sub">Chat #${esc(chatId)}${nomeChat ? ' · ' + esc(nomeChat) : ''}</small><label class="chv auto" title="Ligada: a prévia e o vídeo vão sozinhos ao cliente assim que ficam prontos"><input type="checkbox" id="d-auto"><i></i><span>Enviar sozinho</span></label><button class="bt" id="detalhes" aria-expanded="false" title="Tempos e textos usados">Detalhes</button><button class="bt" id="novo">Nova homenagem neste chat</button></div>
       <div class="cols">
         <section class="col"><div class="ct"><span>1 · Original e refazer</span></div>
           <div class="cartao" id="c-orig"><div class="espera">Abrindo as fotos…</div></div>
@@ -1869,6 +1868,14 @@ const chrome = (() => {
     $('#corpo').querySelectorAll('[data-abre]').forEach(b => { b.onclick = () => { const n = b.dataset.abre, ver = $('[data-pop="' + n + '"]').hidden; ['1', '2', '3'].forEach(x => poeRef(x, ver && x === n)); }; });
     let erroAberto = '';   // deu erro: abre sozinho uma vez, porque a saída é refazer
     $('#novo').onclick = () => { clearInterval(relogio); abrir(true); };
+    $('#d-auto').onchange = async e => {   // liga ou desliga o envio automático desta homenagem
+      const lig = e.target.checked; autoDe = lig ? (dados && dados.direto === false ? 'previa' : 'video') : '';
+      try {
+        if (!lig) await chrome.storage.local.remove('auto_' + id);
+        else { await chrome.storage.local.remove(['lock_' + id + '_previa', 'lock_' + id + '_video']); await chrome.storage.local.set({ ['auto_' + id]: autoDe }); vigiar(chatId, id); }
+      } catch (x) {}
+      diario('chave_auto_homenagem', { ligada: lig });
+    };
     limparAviso(chatId);
     let autoDe = ''; chrome.storage.local.get('auto_' + id).then(o => { autoDe = o['auto_' + id] || ''; }).catch(() => {});
     (async () => {   // lista das homenagens deste chat, com o nome de cada uma
@@ -1992,6 +1999,8 @@ const chrome = (() => {
       const pronta = !!(d.previa && (d.previa.estado === 'pronto' || d.previa.estado === 'pronta'));
       const videoPronto = !!(direto && d.video && d.video.estado === 'pronto');
       const erro = d.estado === 'duplicado' && !d.previa ? '' : (d.erro || (d.previa && d.previa.erro) || (d.video && d.video.erro) || '');   // "duplicado" não é erro: é uma pergunta com botões, e a consulta continua
+      try { autoDe = (await chrome.storage.local.get('auto_' + id))['auto_' + id] || ''; } catch (e) {}
+      { const c = $('#d-auto'); if (c) c.checked = !!autoDe; }
       videoMostrado[id] = (d.video && d.video.id) || '';
       if (erro && erro !== erroAberto) { erroAberto = erro; poeRef('1', true); }
       for (const [ch, o] of [['previa', d.previa], ['video', d.video]]) {   // Refazer só o vídeo / Tentar novamente criam prévia ou vídeo NOVO neste mesmo pedido: o que estava guardado é de outro
@@ -2083,7 +2092,7 @@ const chrome = (() => {
         }
         if (!direto) { $('#e-video').disabled = true; $('#f-video').disabled = true; $('#b-video').disabled = true; }
         $('#erro').innerHTML = erro ? `<div class="erro">${esc(erro)}</div>` : '';
-        $('#dicaenv').textContent = (autoDe === 'previa' && !ent.previa) ? 'Envio automático ligado: a prévia vai ao cliente sozinha quando ficar pronta.' : (pronta || videoPronto) ? (videoPronto ? 'Confira o vídeo. Se ficou certo, clique em Enviar vídeo ao cliente; se algo deu errado, escreva a correção em "Mais opções" e gere um vídeo novo.' : autoEnviar ? 'Ao clicar em Enviar, o arquivo vai direto para o chat de origem, mesmo que você esteja em outro.' : 'O arquivo é colocado no chat de origem; você confere e aperta enviar.') : '';
+        $('#dicaenv').textContent = (autoDe && (!ent.previa || (autoDe === 'video' && !ent.video))) ? (autoDe === 'video' ? 'Envio automático ligado: a prévia e o vídeo vão sozinhos ao cliente quando ficarem prontos.' : 'Envio automático ligado: a prévia vai ao cliente sozinha quando ficar pronta.') : (pronta || videoPronto) ? (videoPronto ? 'Confira o vídeo. Se ficou certo, clique em Enviar vídeo ao cliente; se algo deu errado, escreva a correção em "Mais opções" e gere um vídeo novo.' : autoEnviar ? 'Ao clicar em Enviar, o arquivo vai direto para o chat de origem, mesmo que você esteja em outro.' : 'O arquivo é colocado no chat de origem; você confere e aperta enviar.') : '';
         mostrarMsg();
       };
       ultimaPintura();
