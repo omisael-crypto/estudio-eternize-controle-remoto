@@ -2,7 +2,7 @@
 // @name         Estúdio Eternize (completo)
 // @namespace    eternize.estudio.completo
 // @icon         https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/icone.png
-// @version      0.17.41
+// @version      0.17.42
 // @description  Mostra as fotos que o cliente enviou no chat da Leona, separa por pessoa e manda para o Estúdio Eternize.
 // @updateURL    https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/estudio-completo.user.js
 // @downloadURL  https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/estudio-completo.user.js
@@ -22,10 +22,10 @@
 // @connect      raw.githubusercontent.com
 // ==/UserScript==
 
-// Estúdio Eternize — controle remoto, versão 0.17.41 (gerado por leona/gerar.py)
+// Estúdio Eternize — controle remoto, versão 0.17.42 (gerado por leona/gerar.py)
 (function () {
 'use strict';
-const VERSAO_SCRIPT = '0.17.41';
+const VERSAO_SCRIPT = '0.17.42';
 // Faz o código da extensão (content.js) rodar no Tampermonkey: cria um "chrome" de mentira com as mesmas funções
 // (guardar dados, falar com o Estúdio deste computador). O código do menu é o MESMO da extensão.
 const chrome = (() => {
@@ -528,8 +528,12 @@ const chrome = (() => {
     .cols{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto minmax(0,1fr) auto auto auto auto auto;column-gap:20px;row-gap:10px;align-content:stretch}
     .col{display:contents}
     .col:nth-child(1)>*{grid-column:1}.col:nth-child(2)>*{grid-column:2}.col:nth-child(3)>*{grid-column:3}
-    .col>.ct{grid-row:1}.col>.cartao{grid-row:2}.col>.r3{grid-row:3}.col>.lin2{grid-row:4}.col>.stt{grid-row:5}.col>.aj{grid-row:5}.col:nth-child(1)>.stt{grid-row:6}.col:nth-child(1)>.stt:empty{display:none}
+    .col>.ct{grid-row:1}.col>.cartao{grid-row:2}.col>.r3,.col>.lin2{grid-row:3}.col>.stt{grid-row:5}.col:nth-child(1)>.stt:empty{display:none}
+    .col>.pop{grid-row:2;align-self:end;z-index:4;display:flex;flex-direction:column;gap:8px;margin:6px;padding:10px;background:#17181f;border:1px solid #2a2c35;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.6);max-height:calc(100% - 12px);overflow:auto}.col>.pop[hidden]{display:none}.pop>*{flex:none}
+    .col:nth-child(1)>.pop{grid-column:1}.col:nth-child(2)>.pop{grid-column:2}.col:nth-child(3)>.pop{grid-column:3}
     .jqs-l:empty,.aj:empty{display:none}
+    .col>.r3{flex-direction:row}.col>.r3>#r-mais{flex:1}
+    .abre svg{transition:transform .5s ease}.abre:hover svg{transform:rotate(-90deg)}.abre[aria-expanded="true"] svg{transform:rotate(-360deg)}.abre[aria-expanded="true"]{border-color:#4c8dff;color:#4c8dff}
     .r3{display:flex;flex-direction:column;gap:8px}.r3>.gr{flex:none}.r3>.gr[hidden]{display:none}
     /* "Mais opções": a janelinha com o menu de cada pessoa (igual ao "Original e refazer" do Estúdio) */
     .mop{background:#17181f;border:1px solid #2a2c35;border-radius:12px;padding:14px;max-width:100%;max-height:92vh;display:flex;flex-direction:column;gap:10px;color:#e6e8f0}
@@ -550,7 +554,6 @@ const chrome = (() => {
     .mopj{display:flex;flex-direction:column;gap:6px}.mopj .j3l{display:grid;grid-template-columns:90px 1fr 1fr;gap:4px;align-items:center;font-size:12px;color:#9aa0b2}
     .mop .lin2 .gr{height:38px;font-size:.88rem}
     .mop .stt{min-height:0}.mop .stt:empty{display:none}
-    .col:nth-child(1)>.lin2.cor{grid-row:6}.col:nth-child(1)>.stt{grid-row:7}.col:nth-child(n+2)>.lin2.rf{grid-row:6}   /* botão "Gerar vídeo corrigido" abaixo do campo; a mensagem desce uma linha */
     .aj{display:flex;flex-direction:column;gap:5px;margin:0}.aj label{margin:0;font-size:.78rem;font-weight:600;color:#9a9aa6}
     .aj input{height:40px;box-sizing:border-box;border:1px solid #2a2a31;background:#16161a;color:#ececf0;border-radius:8px;padding:0 12px;font-size:.88rem;outline:none}.aj input:focus{border-color:#4c8dff}
     .stt{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}
@@ -1822,23 +1825,28 @@ const chrome = (() => {
       <div class="cols">
         <section class="col"><div class="ct"><span>1 · Original e refazer</span></div>
           <div class="cartao" id="c-orig"><div class="espera">Abrindo as fotos…</div></div>
-          <div class="r3"><div id="jqs" class="jqs-l"></div><button class="gr sec" id="r-mais" title="Mudar as marcações (Faleceu, Viva, Bebê…) e gerar de novo com as mesmas fotos">Mais opções</button></div>
+          <div class="r3"><button class="gr sec" id="r-mais" title="Mudar as marcações (Faleceu, Viva, Bebê…) e gerar de novo com as mesmas fotos">Mais opções</button><button class="gr sec ic abre" data-abre="1" aria-expanded="false" title="Refazer" aria-label="Refazer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg></button></div>
+          <div class="pop" data-pop="1" hidden><div id="jqs" class="jqs-l"></div>
           <div class="aj"><label for="r-aj">Corrigir o prompt</label><input id="r-aj" maxlength="300" placeholder="Ex.: a pessoa do meio não deve subir a escada"></div>
           <div class="lin2 cor"><button class="gr" id="r-corrige" title="Gera outro vídeo da mesma prévia com a sua correção no prompt">Gerar vídeo corrigido</button><button class="gr sec" id="r-cola" title="Cole um prompt feito por você (ex.: no ChatGPT): vai exato ao Grok, sem nada acrescentado">Colar meu prompt</button></div>
-          <div class="lin2"><button class="gr" id="r-direto">Gerar homenagem</button><button class="gr sec" id="r-previa">Só a prévia</button></div>
+          <div class="lin2"><button class="gr" id="r-direto">Gerar homenagem</button><button class="gr sec" id="r-previa">Só a prévia</button></div></div>
           <div class="stt" id="r-msg"></div></section>
         <section class="col"><div class="ct"><span>2 · Prévia · cliente</span><span id="p-pill"></span></div>
           <div class="cartao" id="c-previa"></div>
-          <div class="lin2"><button class="gr" id="e-previa" disabled>Enviar prévia ao cliente</button><button class="gr sec ic" id="f-previa" title="Tela cheia" aria-label="Tela cheia" disabled>${IC.telaCheia}</button><button class="gr sec ic" id="b-previa" title="Baixar a prévia" aria-label="Baixar" disabled>${IC.baixar}</button></div>
+          <div class="lin2"><button class="gr" id="e-previa" disabled>Enviar prévia ao cliente</button><button class="gr sec ic" id="f-previa" title="Tela cheia" aria-label="Tela cheia" disabled>${IC.telaCheia}</button><button class="gr sec ic" id="b-previa" title="Baixar a prévia" aria-label="Baixar" disabled>${IC.baixar}</button><button class="gr sec ic abre" data-abre="2" aria-expanded="false" title="Refazer" aria-label="Refazer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg></button></div>
           <div class="stt" id="s-previa"></div>
-          <div class="lin2 rf"><button class="gr sec" id="r2-previa" title="Gera uma prévia nova a partir das fotos originais (não pede vídeo)">Refazer só a prévia</button></div></section>
+          <div class="pop" data-pop="2" hidden><button class="gr sec" id="r2-previa" title="Gera uma prévia nova a partir das fotos originais (não pede vídeo)">Refazer só a prévia</button></div></section>
         <section class="col"><div class="ct"><span id="v-tit">3 · Vídeo</span><span id="v-pill"></span></div>
           <div class="cartao" id="c-video"></div>
-          <div class="lin2"><button class="gr" id="e-video" disabled>Enviar vídeo ao cliente</button><button class="gr sec ic" id="f-video" title="Tela cheia" aria-label="Tela cheia" disabled>${IC.telaCheia}</button><button class="gr sec ic" id="b-video" title="Baixar o vídeo" aria-label="Baixar" disabled>${IC.baixar}</button></div>
+          <div class="lin2"><button class="gr" id="e-video" disabled>Enviar vídeo ao cliente</button><button class="gr sec ic" id="f-video" title="Tela cheia" aria-label="Tela cheia" disabled>${IC.telaCheia}</button><button class="gr sec ic" id="b-video" title="Baixar o vídeo" aria-label="Baixar" disabled>${IC.baixar}</button><button class="gr sec ic abre" data-abre="3" aria-expanded="false" title="Refazer" aria-label="Refazer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg></button></div>
           <div class="stt" id="s-video"></div>
-          <div class="lin2 rf"><button class="gr sec" id="r2-video" title="Gera um vídeo novo com a MESMA prévia, sem gerar prévia nova">Refazer só o vídeo</button></div></section>
+          <div class="pop" data-pop="3" hidden><button class="gr sec" id="r2-video" title="Gera um vídeo novo com a MESMA prévia, sem gerar prévia nova">Refazer só o vídeo</button></div></section>
       </div>
       <aside class="gdet" id="gdet" hidden></aside><div class="rodape"><div id="erro"></div><div class="dicac" id="dicaenv"></div><div id="msgenv" class="aviso"></div></div></div>`;
+    // ícone de refazer em cada coluna: as opções abrem por cima da imagem daquela coluna, sem encolher a tela
+    const poeRef = (n, ver) => { const p = $('[data-pop="' + n + '"]'), b = $('[data-abre="' + n + '"]'); if (!p || !b) return; p.hidden = !ver; b.setAttribute('aria-expanded', ver ? 'true' : 'false'); };
+    $('#corpo').querySelectorAll('[data-abre]').forEach(b => { b.onclick = () => { const n = b.dataset.abre, ver = $('[data-pop="' + n + '"]').hidden; ['1', '2', '3'].forEach(x => poeRef(x, ver && x === n)); }; });
+    let erroAberto = '';   // deu erro: abre sozinho uma vez, porque a saída é refazer
     $('#novo').onclick = () => { clearInterval(relogio); abrir(true); };
     limparAviso(chatId);
     let autoDe = ''; chrome.storage.local.get('auto_' + id).then(o => { autoDe = o['auto_' + id] || ''; }).catch(() => {});
@@ -1964,6 +1972,7 @@ const chrome = (() => {
       const videoPronto = !!(direto && d.video && d.video.estado === 'pronto');
       const erro = d.estado === 'duplicado' && !d.previa ? '' : (d.erro || (d.previa && d.previa.erro) || (d.video && d.video.erro) || '');   // "duplicado" não é erro: é uma pergunta com botões, e a consulta continua
       videoMostrado[id] = (d.video && d.video.id) || '';
+      if (erro && erro !== erroAberto) { erroAberto = erro; poeRef('1', true); }
       for (const [ch, o] of [['previa', d.previa], ['video', d.video]]) {   // Refazer só o vídeo / Tentar novamente criam prévia ou vídeo NOVO neste mesmo pedido: o que estava guardado é de outro
         const idc = (o && o.id) || '', k = 'id_' + ch;
         if (previas[id][k] !== idc) {
