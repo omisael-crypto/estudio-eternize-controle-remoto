@@ -1,7 +1,7 @@
-// Estúdio Eternize — controle remoto, versão 0.17.58 (gerado por leona/gerar.py)
+// Estúdio Eternize — controle remoto, versão 0.17.60 (gerado por leona/gerar.py)
 (function () {
 'use strict';
-const VERSAO_SCRIPT = '0.17.58';
+const VERSAO_SCRIPT = '0.17.60';
 // Faz o código da extensão (content.js) rodar no Tampermonkey: cria um "chrome" de mentira com as mesmas funções
 // (guardar dados, falar com o Estúdio deste computador). O código do menu é o MESMO da extensão.
 const chrome = (() => {
@@ -689,14 +689,25 @@ const chrome = (() => {
     .gdet .gx{height:34px;width:34px;border:1px solid #2a2a31;background:#1d1d22;color:#ececf0;border-radius:8px;cursor:pointer;font-size:15px}
     .gdet .cel{display:flex;flex-direction:column;gap:8px}
     .gdet .ctit{font-size:.74rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#9a9aa6}
-    .gdet .tempo{font-size:.95rem;color:#ececf0;line-height:1.6}.gdet .mut{font-size:.85rem;color:#8e8e9a}
-    .gdet .lp{align-self:flex-start;border:0;background:none;padding:0;color:#c9cdda;font:inherit;font-size:.9rem;text-decoration:underline;cursor:pointer}.gdet .lp:hover{color:#7aa9ff}
-    .gdet .pbox{display:flex;flex-direction:column;gap:8px;padding:10px;background:#16161a;border:1px solid #2a2a31;border-radius:10px}
-    .gdet .pbox .row{display:flex;align-items:center;gap:10px}
+    .gdet .mut{font-size:.85rem;color:#8e8e9a}
+    .gdet .card{background:#1a1b20;border:1px solid #2a2a31;border-radius:12px;color:#ececf0}
+    .gdet .ln{display:flex;align-items:center;gap:12px;padding:12px 14px;min-height:60px;box-sizing:border-box}.gdet .ln .nm{flex:1;min-width:0;font-size:.92rem}
+    .gdet .ico{flex:none;width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;background:rgba(76,141,255,.15);color:#7aa9ff}
+    .gdet svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+    .gdet .tot{font-size:1.5rem;font-weight:700;font-variant-numeric:tabular-nums}
+    .gdet .tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid #2a2a31;text-align:center}.gdet .tres div{padding:10px 6px;display:flex;flex-direction:column;gap:3px}.gdet .tres div+div{border-left:1px solid #2a2a31}
+    .gdet .tres small{font-size:.76rem;color:#8e8e9a}.gdet .tres b{font-size:1rem;font-variant-numeric:tabular-nums}
+    .gdet .rel .pont{transform-origin:12px 12px;animation:gdgira 3s ease-in-out infinite}@keyframes gdgira{0%,60%{transform:rotate(0)}100%{transform:rotate(360deg)}}
+    .gdet .vb,.gdet .cp{flex:none;width:112px;height:34px;display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid #33343d;background:#22232a;color:#ececf0;border-radius:8px;font:inherit;font-size:.82rem;font-weight:600;cursor:pointer;transition:transform .15s,border-color .2s}
+    .gdet .vb:hover,.gdet .cp:hover{border-color:#4c8dff;transform:translateY(-1px)}.gdet .vb:active,.gdet .cp:active{transform:scale(.96)}
+    .gdet .vb svg{transition:transform .25s}.gdet .vb[aria-expanded=true] svg{transform:rotate(180deg)}
+    .gdet .cp svg{transition:transform .25s}.gdet .cp:hover svg{transform:scale(1.2) rotate(-8deg)}.gdet .ico svg{transition:transform .25s}.gdet .card:hover .ico:not(.rel) svg{transform:scale(1.18)}
+    @media (prefers-reduced-motion:reduce){.gdet .rel .pont{animation:none}.gdet .vb,.gdet .cp,.gdet .vb svg,.gdet .cp svg,.gdet .ico svg{transition:none}}
+    .gdet .pbox{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-top:1px solid #2a2a31}
+    .gdet .pbox .row{display:flex;align-items:center;gap:10px}.gdet .pbox .row .mut{flex:1}
     .gdet .etq{position:static;font-size:.72rem;font-weight:600;padding:2px 8px;border-radius:6px;background:rgba(76,141,255,.15);color:#7aa9ff}.gdet .etq.ed{background:rgba(250,204,21,.14);color:#facc15}
     .gdet textarea{width:100%;min-height:220px;resize:vertical;background:#0f1015;color:#c9cdda;border:1px solid #2a2a31;border-radius:8px;padding:10px;font:12px/1.5 ui-monospace,Consolas,monospace;box-sizing:border-box}
-    .gdet .cp{align-self:flex-start;height:30px;padding:0 14px;border:1px solid #2a2a31;background:#1d1d22;color:#ececf0;border-radius:8px;font-size:.8rem;font-weight:600;cursor:pointer}
-    .gdet .cp:hover,.gdet .gx:hover{border-color:#4c8dff}
+    .gdet .gx:hover{border-color:#4c8dff}
     .gdet .rost img{width:100%;display:block;border-radius:10px;border:1px solid #2a2a31;cursor:zoom-in}
     .gdet .rpar{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}.gdet .rcab{grid-column:1/-1;font-size:.9rem;font-weight:700;color:#ececf0}
     .gdet .rpar figure{margin:0;display:flex;flex-direction:column;gap:6px;min-width:0}.gdet .rpar figcaption{font-size:.8rem;color:#8e8e9a;text-align:center}
@@ -2314,6 +2325,8 @@ const chrome = (() => {
     let gaveta = false; const promptsPed = {};
     const fmtT = s => { s = Math.max(0, Math.floor(s || 0)); const m = Math.floor(s / 60), r = s % 60; return (m < 10 ? '0' : '') + m + ':' + (r < 10 ? '0' : '') + r; };
     const aberto = {};   // prompts abertos ("ver prompt")
+    const gico = d2 => `<svg viewBox="0 0 24 24" aria-hidden="true">${d2}</svg>`, GCOPIA = gico('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>');
+    let mostrar = '';    // prompt recém-aberto: a gaveta rola até ele (ele abria abaixo da parte visível e parecia que o clique não fazia nada)
     let sigGav = '';
     const pintaGaveta = auto => {   // auto: vem da consulta a cada poucos segundos; só redesenha se algo mudou (para não atrapalhar quem está lendo ou copiando)
       if (telaEnvio !== id) return;
@@ -2331,26 +2344,33 @@ const chrome = (() => {
         h += '</div>';
         buscaRostos(pv.id);
       }
-      if (e && e.total != null) h += `<div class="cel"><div class="ctit">Tempos</div><div class="tempo">⏱ ${fmtT(e.total)} no total<br>Prévia ${fmtT(e.previa)} · Vídeo ${fmtT(e.video)} · Montagem ${fmtT(e.montagem)}</div></div>`;
-      for (const [nome, ped] of [['Prompt da prévia', d.previa], ['Prompt do vídeo', d.video]]) {
+      if (e && e.total != null) h += `<div class="cel"><div class="ctit">Tempos</div><div class="card"><div class="ln"><span class="ico rel">${gico('<circle cx="12" cy="12" r="9"/><path class="pont" d="M12 12V7"/><path d="M12 12h3.5"/>')}</span><span class="nm mut">Tempo total</span><b class="tot">${fmtT(e.total)}</b></div><div class="tres">${[['Prévia', e.previa], ['Vídeo', e.video], ['Montagem', e.montagem]].map(([n2, v]) => `<div><small>${n2}</small><b>${fmtT(v)}</b></div>`).join('')}</div></div></div>`;
+      let textos = '';
+      for (const [nome, ped, desenho] of [['Prompt da prévia', d.previa, '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-9 9"/>'], ['Prompt do vídeo', d.video, '<rect x="3" y="6" width="12" height="12" rx="2"/><path d="M15 10.5l6-3.5v10l-6-3.5"/>']]) {
         if (!ped || !ped.id || ped.id === 'pronta') continue;
         const ab = !!aberto[ped.id], p = promptsPed[ped.id];
-        h += `<div class="cel"><div class="ctit">${nome}</div><button class="lp" data-vp="${esc(ped.id)}">${ab ? 'esconder prompt' : 'ver prompt'}</button>`;
+        textos += `<div class="card" data-cel="${esc(ped.id)}"><div class="ln"><span class="ico">${gico(desenho)}</span><span class="nm">${nome}</span><button class="vb" data-vp="${esc(ped.id)}" aria-expanded="${ab}">${ab ? 'Esconder' : 'Ver'}${gico('<path d="M6 9l6 6 6-6"/>')}</button></div>`;
         if (ab) {
           if (p === undefined) { promptsPed[ped.id] = null; chrome.runtime.sendMessage({ tipo: 'prompt_usado', id: ped.id }).then(r => { promptsPed[ped.id] = (r && r.ok && r.dados) ? r.dados : { texto: '', erro: (r && r.erro) || 'Não consegui abrir.' }; pintaGaveta(); }).catch(() => { promptsPed[ped.id] = { texto: '', erro: 'Não consegui abrir.' }; pintaGaveta(); }); }
-          if (p === undefined || p === null) h += '<div class="pbox mut">Carregando…</div>';
-          else if (!p.texto) h += `<div class="pbox mut">${esc(p.erro || 'O texto usado não foi guardado para este pedido.')}</div>`;
-          else h += `<div class="pbox"><div class="row">${p.origem === 'padrao' ? '<span class="etq">texto padrão</span>' : p.origem === 'editado' ? '<span class="etq ed">editado só neste pedido</span>' : p.origem === 'editor' ? '<span class="etq ed">texto do editor</span>' : ''}<span class="mut">${p.texto.length} letras</span></div><textarea readonly spellcheck="false">${esc(p.texto)}</textarea><button class="cp" data-cp="${esc(ped.id)}">Copiar</button></div>`;
+          if (p === undefined || p === null) textos += '<div class="pbox mut">Carregando…</div>';
+          else if (!p.texto) textos += `<div class="pbox mut">${esc(p.erro || 'O texto usado não foi guardado para este pedido.')}</div>`;
+          else textos += `<div class="pbox"><textarea readonly spellcheck="false">${esc(p.texto)}</textarea><div class="row">${p.origem === 'padrao' ? '<span class="etq">texto padrão</span>' : p.origem === 'editado' ? '<span class="etq ed">editado só neste pedido</span>' : p.origem === 'editor' ? '<span class="etq ed">texto do editor</span>' : ''}<span class="mut">${p.texto.length} letras</span><button class="cp" data-cp="${esc(ped.id)}">${GCOPIA}Copiar</button></div></div>`;
         }
-        h += '</div>';
+        textos += '</div>';
       }
+      if (textos) h += `<div class="cel"><div class="ctit">Textos usados</div>${textos}</div>`;
       if (!h.includes('class="cel"')) h += '<div class="cel"><div class="mut">Ainda não há detalhes. Os prompts aparecem assim que a prévia começa a ser gerada, e os tempos quando o vídeo fica pronto.</div></div>';
       const rol = g.scrollTop; g.innerHTML = h; g.scrollTop = rol;
+      if (mostrar) {
+        const cel = g.querySelector(`[data-cel="${mostrar}"]`);
+        if (cel) { const r = cel.getBoundingClientRect(), a = g.getBoundingClientRect(), falta = Math.min(r.bottom - a.bottom + 16, r.top - a.top - 16); if (falta > 0) g.scrollTop += falta; }
+        if (promptsPed[mostrar]) mostrar = '';   // o texto já chegou: daqui para frente não puxa mais a rolagem
+      }
       const x = g.querySelector('#gavx'); if (x) x.onclick = () => { gaveta = false; pintaGaveta(); };
       g.querySelectorAll('.rost > img').forEach(im => { im.onclick = () => verGrande(im.src); });
       g.querySelectorAll('.rz[data-rz]').forEach(ligaZoom);
-      g.querySelectorAll('[data-vp]').forEach(b => { b.onclick = () => { aberto[b.dataset.vp] = !aberto[b.dataset.vp]; pintaGaveta(); }; });
-      g.querySelectorAll('[data-cp]').forEach(b => { b.onclick = () => { const tx = (promptsPed[b.dataset.cp] || {}).texto || ''; navigator.clipboard.writeText(tx).then(() => { b.textContent = 'Copiado'; setTimeout(() => { b.textContent = 'Copiar'; }, 1500); }).catch(() => {}); }; });
+      g.querySelectorAll('[data-vp]').forEach(b => { b.onclick = () => { const k = b.dataset.vp; aberto[k] = !aberto[k]; mostrar = aberto[k] ? k : ''; pintaGaveta(); }; });
+      g.querySelectorAll('[data-cp]').forEach(b => { b.onclick = () => { const tx = (promptsPed[b.dataset.cp] || {}).texto || ''; navigator.clipboard.writeText(tx).then(() => { b.textContent = 'Copiado'; setTimeout(() => { b.innerHTML = GCOPIA + 'Copiar'; }, 1500); }).catch(() => {}); }; });
     };
     rostosMudou = () => { if (telaEnvio === id && gaveta) { sigGav = ''; pintaGaveta(); } };
     $('#detalhes').onclick = () => { gaveta = !gaveta; sigGav = ''; pintaGaveta(); };
