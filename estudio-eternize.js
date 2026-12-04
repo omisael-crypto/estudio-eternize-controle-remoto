@@ -1,7 +1,7 @@
-// Estúdio Eternize — controle remoto, versão 0.17.51 (gerado por leona/gerar.py)
+// Estúdio Eternize — controle remoto, versão 0.17.52 (gerado por leona/gerar.py)
 (function () {
 'use strict';
-const VERSAO_SCRIPT = '0.17.51';
+const VERSAO_SCRIPT = '0.17.52';
 // Faz o código da extensão (content.js) rodar no Tampermonkey: cria um "chrome" de mentira com as mesmas funções
 // (guardar dados, falar com o Estúdio deste computador). O código do menu é o MESMO da extensão.
 const chrome = (() => {
@@ -1358,9 +1358,14 @@ const chrome = (() => {
   const contaOps = () => pessoas.reduce((a, p) => a + ['animal', 'bebe', 'crianca', 'semcamisa', 'calca', 'vestido'].filter(k => p[k]).length, 0) + (ajuste.trim() ? 1 : 0);
   const rotuloMais = () => { const k = contaOps(); return (mais ? IC.fecha : IC.abre) + ' Mais opções' + (k ? ` <span class="cnt">${k} ${k > 1 ? 'ligadas' : 'ligada'}</span>` : ''); };
 
+  // o topo diz SEMPRE de quem é o que está na tela (04/12: mostrava a cliente anterior sobre a homenagem de outra)
+  const pintaTopo = chat => { $('#cli').textContent = 'Cliente: ' + (chat.nome || '(nome não achado)') + ' · #' + (chat.id || '?') + ' (vem sozinho da Leona)'; };
+  // o painel ainda é deste contato? Depois de esperar o Estúdio, a resposta de uma cliente nunca toma a tela de outra
+  const painelDe = ch => chatPainel.id === ch && (!chatAtual().id || chatAtual().id === ch);
+  const foraDaTela = (ch, texto) => toast('Chat #' + ch + ': ' + texto);
+  const GUARDADO = 'pedido enviado ao Estúdio. Ele ficou guardado no chat certo.';
   function desenhar() {
-    const chat = chatPainel.id ? chatPainel : chatAtual();
-    $('#cli').textContent = 'Cliente: ' + (chat.nome || '(nome não achado)') + ' · #' + (chat.id || '?') + ' (vem sozinho da Leona)';
+    pintaTopo(chatPainel.id ? chatPainel : chatAtual());
     const usadas = pessoas.map(p => p.foto).filter(Boolean);
     const nOps = contaOps();
     const prob = modoPronta ? (casoDe() ? '' : 'Marque pelo menos uma pessoa que faleceu.') : problema(), ok = modoPronta ? (okPronta() && !prob) : (casoDe() && lista().every(p => p.foto) && !prob);
@@ -1606,21 +1611,20 @@ const chrome = (() => {
     $('#msg').className = 'msg'; $('#msg').textContent = 'Enviando ao Estúdio…';
     let r;
     const ped = pedido(direto);
+    const ch = chatPainel.id || chatAtual().id;   // a cliente do clique: o editor pode trocar de contato enquanto o Estúdio responde
+    const falhou = texto => { if (!painelDe(ch)) return foraDaTela(ch, texto); msg = '!' + texto; desenhar(); };
     if (modoPronta) {   // app antigo não conhece "prévia já enviada" e geraria uma prévia nova (gasta crédito): confere a versão antes
       let v = 0; try { const pg = await chrome.runtime.sendMessage({ tipo: 'ping' }); const m = /^(\d+)\.(\d+)/.exec((pg && pg.dados && pg.dados.versao) || ''); if (m) v = +m[1] * 1000 + +m[2]; } catch (e) {}
-      if (v < 8071) { msg = '!O aplicativo do Estúdio deste computador ainda é antigo para usar a prévia já enviada. Feche e abra o aplicativo (ele se atualiza sozinho) e tente de novo.'; return desenhar(); }
+      if (v < 8071) return falhou('O aplicativo do Estúdio deste computador ainda é antigo para usar a prévia já enviada. Feche e abra o aplicativo (ele se atualiza sozinho) e tente de novo.');
     }
-    { const av = await avisoCrianca(ped); if (av) { msg = '!' + av; return desenhar(); } }
+    { const av = await avisoCrianca(ped); if (av) return falhou(av); }
     try { r = await chrome.runtime.sendMessage({ tipo: 'gerar', pedido: ped }); } catch (e) { r = { erro: String(e) }; }
-    if (r && r.ok) { try { chrome.storage.local.set({ ['ped_' + r.id]: ped }); if (auto) chrome.storage.local.set({ ['auto_' + r.id]: direto ? 'video' : 'previa' }); } catch (e) {} limparRascunho(chatPainel.id || chatAtual().id); }
-    if (!r || !r.ok) {
-      msg = '!' + ((r && r.erro) || 'Não achei o Estúdio. Abra o aplicativo e confira a porta no ícone da extensão.');
-      return desenhar();
-    }
-    msg = '';
-    const ch = chatPainel.id || chatAtual().id;
+    if (!r || !r.ok) return falhou((r && r.erro) || 'Não achei o Estúdio. Abra o aplicativo e confira a porta no ícone da extensão.');
+    try { chrome.storage.local.set({ ['ped_' + r.id]: ped }); if (auto) chrome.storage.local.set({ ['auto_' + r.id]: direto ? 'video' : 'previa' }); } catch (e) {}
+    if (chatPainel.id === ch) { limparRascunho(ch); msg = ''; }
+    else try { chrome.storage.local.remove(chaveRasc(ch)); } catch (e) {}   // o painel já é de outra cliente: não mexe no que está sendo montado nela
     await guardar(ch, r.id);
-    acompanhar(r.id, ch);
+    if (painelDe(ch)) acompanhar(r.id, ch); else foraDaTela(ch, GUARDADO);
   }
 
   // ---------- rascunho do menu por contato (fotos escolhidas, recortes, opções) ----------
@@ -2165,7 +2169,8 @@ const chrome = (() => {
       }
       b.disabled = feito || indo || !pronto;
     };
-    const nomeChat = chatAtual().nome;
+    const nomeChat = chatPainel.id === chatId ? chatPainel.nome : chatAtual().id === chatId ? chatAtual().nome : '';
+    pintaTopo({ id: chatId, nome: nomeChat });
     $('#paises').hidden = true;   // o bolo só vale ao montar um pedido novo
     $('#corpo').innerHTML = `<div class="andam">
       <div class="dh"><h3 id="d-nome">Homenagem</h3><select id="d-hist" hidden aria-label="Homenagens deste chat" title="Homenagens deste chat"></select><small id="d-sub">Chat #${esc(chatId)}${nomeChat ? ' · ' + esc(nomeChat) : ''}</small><label class="chv auto" title="Ligada: a prévia e o vídeo vão sozinhos ao cliente assim que ficam prontos"><input type="checkbox" id="d-auto"><i></i><span>Enviar sozinho</span></label><button class="bt" id="detalhes" aria-expanded="false" title="Tempos e textos usados">Detalhes</button><button class="bt" id="novo">Nova homenagem neste chat</button></div>
@@ -2208,7 +2213,7 @@ const chrome = (() => {
     limparAviso(chatId);
     let autoDe = ''; chrome.storage.local.get('auto_' + id).then(o => { autoDe = o['auto_' + id] || ''; }).catch(() => {});
     (async () => {   // lista das homenagens deste chat, com o nome de cada uma
-      const h = await lerHist(chatId), sel = $('#d-hist'); if (!sel || h.length < 2) return;
+      const h = await lerHist(chatId), sel = $('#d-hist'); if (telaEnvio !== id || !sel || h.length < 2) return;
       const hh = t => { const d = new Date(t); return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
       sel.hidden = false;
       sel.innerHTML = h.map(x => `<option value="${esc(x.id)}" ${x.id === id ? 'selected' : ''}>Homenagem · ${hh(x.t)}</option>`).join('');
@@ -2227,6 +2232,7 @@ const chrome = (() => {
     const aberto = {};   // prompts abertos ("ver prompt")
     let sigGav = '';
     const pintaGaveta = auto => {   // auto: vem da consulta a cada poucos segundos; só redesenha se algo mudou (para não atrapalhar quem está lendo ou copiando)
+      if (telaEnvio !== id) return;
       const g = $('#gdet'); if (!g) return; g.hidden = !gaveta; const bt = $('#detalhes'); if (bt) bt.setAttribute('aria-expanded', gaveta ? 'true' : 'false');
       if (!gaveta || !dados) return;
       const sg = JSON.stringify([dados.previa && dados.previa.id, dados.video && dados.video.id, dados.video && dados.video.etapas, dados.previa && rostosPed[dados.previa.id] && rostosPed[dados.previa.id].estado]); if (auto === true && sg === sigGav) return; sigGav = sg;
@@ -2312,6 +2318,7 @@ const chrome = (() => {
     const pinta = async () => {
       let r;
       try { r = await chrome.runtime.sendMessage({ tipo: 'status', id }); } catch (e) { return; }
+      if (telaEnvio !== id) return;   // resposta atrasada de outra homenagem: não pinta por cima nem para a consulta da que está na tela
       const d = r && r.dados; if (!d) return;
       if (!d.id) {   // o Estúdio não tem mais este pedido (os arquivos de mais de 7 dias são apagados)
         clearInterval(relogio);
@@ -2329,6 +2336,7 @@ const chrome = (() => {
       const videoPronto = !!(direto && d.video && d.video.estado === 'pronto');
       const erro = d.estado === 'duplicado' && !d.previa ? '' : (d.erro || (d.previa && d.previa.erro) || (d.video && d.video.erro) || '');   // "duplicado" não é erro: é uma pergunta com botões, e a consulta continua
       try { autoDe = (await chrome.storage.local.get('auto_' + id))['auto_' + id] || ''; } catch (e) {}
+      if (telaEnvio !== id) return;
       { const c = $('#d-auto'); if (c) c.checked = !!autoDe; }
       videoMostrado[id] = (d.video && d.video.id) || '';
       if (erro && erro !== erroAberto) { erroAberto = erro; poeRef('1', true); }
@@ -2344,6 +2352,7 @@ const chrome = (() => {
       for (let k = 0; k < (d.fotos || 0); k++) buscar('original', k);
       if (!jqRef) jqRef = d.caso;
       ultimaPintura = () => {
+        if (telaEnvio !== id) return;
         const agora = Date.now(), ini = ultimaPintura.ini = ultimaPintura.ini || {};
         // o tempo conta desde a hora em que o Estúdio criou o pedido (vem do servidor), não desde que esta tela abriu
         const cron = (k, desde) => { if (desde) return mmss(agora - desde * 1000); if (!ini[k]) ini[k] = agora; return mmss(agora - ini[k]); };
@@ -2457,11 +2466,13 @@ const chrome = (() => {
     };
     // envia o pedido refeito e passa a acompanhá-lo; devolve o texto do erro (ou '' quando deu certo)
     const mandarDeNovo = async (ped, direto) => {
-      const av = await avisoCrianca(ped); if (av) return av;
+      const falhou = texto => { if (!painelDe(chatId)) foraDaTela(chatId, texto); return texto; };
+      const av = await avisoCrianca(ped); if (av) return falhou(av);
       let r; try { r = await chrome.runtime.sendMessage({ tipo: 'gerar', pedido: ped }); } catch (e) { r = { erro: String(e) }; }
-      if (!r || !r.ok) return (r && r.erro) || 'Não achei o Estúdio.';
+      if (!r || !r.ok) return falhou((r && r.erro) || 'Não achei o Estúdio.');
       try { chrome.storage.local.set({ ['ped_' + r.id]: ped }); if (autoEnvio) chrome.storage.local.set({ ['auto_' + r.id]: direto ? 'video' : 'previa' }); } catch (e) {}   // com a chave do envio automático ligada, refazer também envia sozinho
-      await guardar(chatId, r.id); acompanhar(r.id, chatId);
+      await guardar(chatId, r.id);
+      if (painelDe(chatId)) acompanhar(r.id, chatId); else foraDaTela(chatId, GUARDADO);
       return '';
     };
     $('#r-mais').onclick = async () => {
@@ -2486,6 +2497,7 @@ const chrome = (() => {
       let r; try { r = await chrome.runtime.sendMessage({ tipo: 'video_novo', previa_id: pvId, ajuste: txt || undefined }); } catch (e) { r = { erro: String(e) }; }
       if (bt) bt.disabled = false;
       diario(txt ? 'corrige' : 'refaz_video', { ok: !!(r && r.ok), n: txt.length, er: (r && r.erro) || '' });
+      if (!painelDe(chatId)) { foraDaTela(chatId, r && r.ok ? 'vídeo novo pedido.' : (r && r.erro) || 'Não achei o Estúdio.'); return !!(r && r.ok); }
       const m2 = $('#r-msg');
       if (!r || !r.ok) { if (m2) { m2.className = 'stt bad'; m2.textContent = (r && r.erro) || 'Não achei o Estúdio.'; } return false; }
       const aj = $('#r-aj'); if (aj && txt) aj.value = '';
@@ -2494,6 +2506,7 @@ const chrome = (() => {
     // a prévia foi feita com uma marcação; se o editor mudou quem faleceu aqui, só um vídeo novo ignoraria a mudança
     const mudouMarcacao = pv => !!(pv && pv.id !== 'pronta' && jqRef && dados && dados.caso && jqRef !== dados.caso);
     const MSG_MARCACAO = 'Você mudou quem faleceu. A prévia atual é da marcação antiga: use Refazer só a prévia.';
+    const limpaCorrecao = () => { const a = telaEnvio === id && $('#r-aj'); if (a) a.value = ''; };   // nunca o campo da tela de outra homenagem
     const corrigir = async () => {
       const m = $('#r-msg'); m.className = 'stt';
       if (mudouMarcacao(dados && dados.previa)) { m.className = 'stt bad'; m.textContent = MSG_MARCACAO; return; }
@@ -2507,7 +2520,7 @@ const chrome = (() => {
         let rc; try { rc = await chrome.runtime.sendMessage({ tipo: 'previa_correcao', id: pv.id, correcao: txt }); } catch (e) { rc = null; }
         if (rc && rc.ok) {   // o Estúdio vai pedir o vídeo automático desta homenagem já com a correção: não sai vídeo a mais
           diario('corrige_guardada', { n: txt.length, via: 'direto' });
-          $('#r-aj').value = ''; m.className = 'stt ok'; m.textContent = 'Correção guardada: o vídeo desta homenagem já sai com ela quando a prévia ficar pronta.'; return;
+          limpaCorrecao(); m.className = 'stt ok'; m.textContent = 'Correção guardada: o vídeo desta homenagem já sai com ela quando a prévia ficar pronta.'; return;
         }
         corrPendente = txt; diario('corrige_guardada', { n: txt.length, via: 'fila' });   // sem vídeo automático neste pedido: guarda e pede o vídeo corrigido quando a prévia ficar pronta
         m.className = 'stt ok'; m.textContent = 'Correção guardada: quando a prévia ficar pronta, gero o vídeo corrigido.'; return;
@@ -2521,9 +2534,10 @@ const chrome = (() => {
         let rp; try { rp = await chrome.runtime.sendMessage({ tipo: 'gerar', pedido: ped }); } catch (e) { rp = { erro: String(e) }; }
         bt.disabled = false;
         diario('corrige', { ok: !!(rp && rp.ok), pronta: 1, n: txt.length, er: (rp && rp.erro) || '' });
-        if (!rp || !rp.ok) { m.className = 'stt bad'; m.textContent = (rp && rp.erro) || 'Não achei o Estúdio.'; return; }
+        if (!rp || !rp.ok) { m.className = 'stt bad'; m.textContent = (rp && rp.erro) || 'Não achei o Estúdio.'; if (!painelDe(chatId)) foraDaTela(chatId, m.textContent); return; }
         try { chrome.storage.local.set({ ['ped_' + rp.id]: ped }); } catch (e) {}   // o vídeo corrigido nunca é enviado sozinho: o editor confere e envia
-        $('#r-aj').value = ''; await guardar(chatId, rp.id); acompanhar(rp.id, chatId);
+        limpaCorrecao(); await guardar(chatId, rp.id);
+        if (painelDe(chatId)) acompanhar(rp.id, chatId); else foraDaTela(chatId, GUARDADO);
         return;
       }
       await pedirCorrecao(pv.id, txt, bt);
@@ -2565,8 +2579,8 @@ const chrome = (() => {
         }
         bt.disabled = false;
         diario('cola_prompt', { ok: !!(r && r.ok), n: txt.length, er: (r && r.erro) || '' });
-        if (!r || !r.ok) return fala((r && r.erro) || 'Não achei o Estúdio.', true);
-        d.remove(); acompanhar(pv.id === 'pronta' ? r.id : id, chatId);
+        if (!r || !r.ok) { if (!d.isConnected) foraDaTela(chatId, (r && r.erro) || 'Não achei o Estúdio.'); return fala((r && r.erro) || 'Não achei o Estúdio.', true); }
+        d.remove(); if (painelDe(chatId)) acompanhar(pv.id === 'pronta' ? r.id : id, chatId); else foraDaTela(chatId, GUARDADO);
       };
     };
     $('#r-cola').onclick = colarPrompt;
@@ -2591,6 +2605,7 @@ const chrome = (() => {
   async function abrir(novo) {
     clearInterval(relogio);
     fecharMais();   // a janelinha "Mais opções" de um contato nunca fica aberta em cima de outro
+    { const c = $('#cpd'); if (c) c.remove(); }   // nem a de "Colar meu prompt"
     for (let i = 0; i < 14; i++) { lembrar(); if (Date.now() - chatDesde >= ESTAVEL_MS) break; await esperar(200); }   // acabou de trocar de contato: espera a Leona terminar de redesenhar
     chatPainel = chatAtual();
     fotosSel = lerFotos();
