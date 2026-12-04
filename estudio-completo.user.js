@@ -2,7 +2,7 @@
 // @name         Estúdio Eternize (completo)
 // @namespace    eternize.estudio.completo
 // @icon         https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/icone.png
-// @version      0.17.57
+// @version      0.17.58
 // @description  Mostra as fotos que o cliente enviou no chat da Leona, separa por pessoa e manda para o Estúdio Eternize.
 // @updateURL    https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/estudio-completo.user.js
 // @downloadURL  https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/estudio-completo.user.js
@@ -22,10 +22,10 @@
 // @connect      raw.githubusercontent.com
 // ==/UserScript==
 
-// Estúdio Eternize — controle remoto, versão 0.17.57 (gerado por leona/gerar.py)
+// Estúdio Eternize — controle remoto, versão 0.17.58 (gerado por leona/gerar.py)
 (function () {
 'use strict';
-const VERSAO_SCRIPT = '0.17.57';
+const VERSAO_SCRIPT = '0.17.58';
 // Faz o código da extensão (content.js) rodar no Tampermonkey: cria um "chrome" de mentira com as mesmas funções
 // (guardar dados, falar com o Estúdio deste computador). O código do menu é o MESMO da extensão.
 const chrome = (() => {
@@ -722,6 +722,11 @@ const chrome = (() => {
     .gdet .cp{align-self:flex-start;height:30px;padding:0 14px;border:1px solid #2a2a31;background:#1d1d22;color:#ececf0;border-radius:8px;font-size:.8rem;font-weight:600;cursor:pointer}
     .gdet .cp:hover,.gdet .gx:hover{border-color:#4c8dff}
     .gdet .rost img{width:100%;display:block;border-radius:10px;border:1px solid #2a2a31;cursor:zoom-in}
+    .gdet .rpar{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}.gdet .rcab{grid-column:1/-1;font-size:.9rem;font-weight:700;color:#ececf0}
+    .gdet .rpar figure{margin:0;display:flex;flex-direction:column;gap:6px;min-width:0}.gdet .rpar figcaption{font-size:.8rem;color:#8e8e9a;text-align:center}
+    .gdet .rz{position:relative;aspect-ratio:1;overflow:hidden;border-radius:10px;border:1px solid #2a2a31;background:#0f1015;touch-action:none;display:flex;align-items:center;justify-content:center;font-size:.8rem;color:#8e8e9a;text-align:center}
+    .gdet .rost .rz img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border:0;border-radius:0;transform-origin:0 0;user-select:none;cursor:zoom-in}
+    .gdet .rost .rz.inteira img{object-fit:contain}.gdet .rost .rz.com img{cursor:grab}.gdet .rost .rz.arrasta img{cursor:grabbing}
     .gdet .avs{font-size:.8rem;color:#f0a030}
     .rostzoom{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;cursor:zoom-out}.rostzoom img{width:96vw;height:96vh;object-fit:contain}
     .rostzoom .x{position:absolute;top:12px;right:12px;width:40px;height:40px;border:1px solid #2a2c35;border-radius:10px;background:rgba(0,0,0,.6);color:#fff}
@@ -1739,6 +1744,30 @@ const chrome = (() => {
     });
     passo();
   };
+  const zoomRostos = {};           // zoom e posição de cada quadro (sobrevive ao redesenho da gaveta)
+  const htmlPares = (pid, pares) => '<div class="mut">Roda do mouse dá zoom; com zoom, arraste para mover. Duplo clique volta ao normal.</div>' + pares.map((x, i) => {
+    const fig = (src, lado, nome, inteira) => `<figure>${src ? `<div class="rz${inteira ? ' inteira' : ''}" data-rz="${esc(pid)}|${i}|${lado}"><img src="${esc(src)}" alt="${nome}" draggable="false"></div>` : '<div class="rz">Rosto não achado</div>'}<figcaption>${nome}${inteira ? ' (foto inteira)' : ''}</figcaption></figure>`;
+    return `<div class="rpar"><div class="rcab">Pessoa ${i + 1}</div>${fig(x.o, 'o', 'Original', x.inteira)}${fig(x.p, 'p', 'Prévia')}</div>`;
+  }).join('');
+  const ligaZoom = q => {          // mesmo comportamento do Estúdio
+    const k = q.dataset.rz, im = q.querySelector('img');
+    const pinta = () => { const z = zoomRostos[k] || { z: 1, x: 0, y: 0 }; im.style.transform = `translate(${z.x}px,${z.y}px) scale(${z.z})`; q.classList.toggle('com', z.z > 1); };
+    const lim = (z, x, y) => ({ z, x: Math.min(0, Math.max(q.clientWidth * (1 - z), x)), y: Math.min(0, Math.max(q.clientHeight * (1 - z), y)) });
+    q.addEventListener('wheel', e => {
+      e.preventDefault(); e.stopPropagation();
+      const a = zoomRostos[k] || { z: 1, x: 0, y: 0 }, r = q.getBoundingClientRect(), cx = e.clientX - r.left, cy = e.clientY - r.top;
+      const nz = Math.max(1, Math.min(8, a.z * (e.deltaY < 0 ? 1.2 : 1 / 1.2))), f = nz / a.z;
+      zoomRostos[k] = nz < 1.001 ? { z: 1, x: 0, y: 0 } : lim(nz, cx - (cx - a.x) * f, cy - (cy - a.y) * f); pinta();
+    }, { passive: false });
+    q.onpointerdown = e => {
+      const a = zoomRostos[k]; if (e.button !== 0 || !a || a.z <= 1) return;
+      e.preventDefault(); const x0 = e.clientX - a.x, y0 = e.clientY - a.y; q.classList.add('arrasta'); try { q.setPointerCapture(e.pointerId); } catch (x) {}
+      q.onpointermove = m => { zoomRostos[k] = lim(a.z, m.clientX - x0, m.clientY - y0); pinta(); };
+      q.onpointerup = q.onpointercancel = () => { q.onpointermove = null; q.classList.remove('arrasta'); };
+    };
+    q.ondblclick = () => { zoomRostos[k] = { z: 1, x: 0, y: 0 }; pinta(); };
+    pinta();
+  };
   const preparaRostos = pv => { if (pv && pv.id && pv.id !== 'pronta' && pv.estado === 'pronto') buscaRostos(pv.id); };
 
   // ---------- devolver ao chat de origem ----------
@@ -2320,7 +2349,7 @@ const chrome = (() => {
       if (pv && pv.id && pv.id !== 'pronta' && pv.estado === 'pronto') {
         const rs = rostosPed[pv.id];
         h += '<div class="cel rost"><div class="ctit">Comparar rostos</div>';
-        if (rs && rs.estado === 'pronto') h += `<img src="${rs.img}" alt="Rostos: original e prévia" title="Clique para ampliar">${rs.aviso ? `<div class="avs">${esc(rs.aviso)}</div>` : ''}`;
+        if (rs && rs.estado === 'pronto') h += (rs.pares && rs.pares.length ? htmlPares(pv.id, rs.pares) : `<img src="${rs.img}" alt="Rostos: original e prévia" title="Clique para ampliar">`) + (rs.aviso ? `<div class="avs">${esc(rs.aviso)}</div>` : '');
         else if (rs && (rs.estado === 'erro' || rs.estado === 'sem')) h += `<div class="mut">${esc(rs.msg || 'Não consegui comparar os rostos.')}</div>`;
         else h += `<div class="mut">Procurando os rostos…${rs && rs.espera_s > 25 ? ' (o Estúdio precisa estar aberto neste computador)' : ''}</div>`;
         h += '</div>';
@@ -2342,7 +2371,8 @@ const chrome = (() => {
       if (!h.includes('class="cel"')) h += '<div class="cel"><div class="mut">Ainda não há detalhes. Os prompts aparecem assim que a prévia começa a ser gerada, e os tempos quando o vídeo fica pronto.</div></div>';
       const rol = g.scrollTop; g.innerHTML = h; g.scrollTop = rol;
       const x = g.querySelector('#gavx'); if (x) x.onclick = () => { gaveta = false; pintaGaveta(); };
-      g.querySelectorAll('.rost img').forEach(im => { im.onclick = () => verGrande(im.src); });
+      g.querySelectorAll('.rost > img').forEach(im => { im.onclick = () => verGrande(im.src); });
+      g.querySelectorAll('.rz[data-rz]').forEach(ligaZoom);
       g.querySelectorAll('[data-vp]').forEach(b => { b.onclick = () => { aberto[b.dataset.vp] = !aberto[b.dataset.vp]; pintaGaveta(); }; });
       g.querySelectorAll('[data-cp]').forEach(b => { b.onclick = () => { const tx = (promptsPed[b.dataset.cp] || {}).texto || ''; navigator.clipboard.writeText(tx).then(() => { b.textContent = 'Copiado'; setTimeout(() => { b.textContent = 'Copiar'; }, 1500); }).catch(() => {}); }; });
     };
