@@ -2,7 +2,7 @@
 // @name         Estúdio Eternize (completo)
 // @namespace    eternize.estudio.completo
 // @icon         https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/icone.png
-// @version      0.17.52
+// @version      0.17.57
 // @description  Mostra as fotos que o cliente enviou no chat da Leona, separa por pessoa e manda para o Estúdio Eternize.
 // @updateURL    https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/estudio-completo.user.js
 // @downloadURL  https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/estudio-completo.user.js
@@ -22,10 +22,10 @@
 // @connect      raw.githubusercontent.com
 // ==/UserScript==
 
-// Estúdio Eternize — controle remoto, versão 0.17.52 (gerado por leona/gerar.py)
+// Estúdio Eternize — controle remoto, versão 0.17.57 (gerado por leona/gerar.py)
 (function () {
 'use strict';
-const VERSAO_SCRIPT = '0.17.52';
+const VERSAO_SCRIPT = '0.17.57';
 // Faz o código da extensão (content.js) rodar no Tampermonkey: cria um "chrome" de mentira com as mesmas funções
 // (guardar dados, falar com o Estúdio deste computador). O código do menu é o MESMO da extensão.
 const chrome = (() => {
@@ -213,7 +213,7 @@ const chrome = (() => {
   const MAX_PESSOAS = 4;
   let n, pessoas, ativa, fotosSel, mais, ajuste, relogio = null, msg = '', aniv = false;   // aniv: pedido de ANIVERSÁRIO (caso aniv-1p, 1 pessoa)
   let buscando = false;
-  var modoPronta = false, prontaSrc = '';   // "prévia já enviada": usa uma imagem que NÓS mandamos no chat e gera só o vídeo dela
+  var modoPronta = false, prontaSrc = '', promptColado = '';   // "prévia já enviada": usa uma imagem que NÓS mandamos no chat e gera só o vídeo dela
   var marcas = new Map(), marcasChat = '';   // foto (endereço) -> ['P1', 'P3']: o que já foi marcado neste chat
   let pincel = 60;   // tamanho do pincel de borrar, em pontos da tela
   const ZOOM_MAX = 8, FORCAS = ['mínima', 'fraca', 'média', 'forte', 'máxima'], AMOSTRAS = [18, 10, 6, 4, 3];   // força do borrão (3 = média)
@@ -533,6 +533,13 @@ const chrome = (() => {
     .duo.um{grid-template-columns:1fr}.sc.oc,.duo.oc{visibility:hidden}
     .maisop{background:none;border:0;color:#9aa0b2;cursor:pointer;padding:6px 0;font-size:13px}
     .maisop .cnt{background:#4c8dff;color:#fff;border-radius:9px;padding:1px 7px;font-size:11px;margin-left:4px}
+    .mp{margin-top:4px;background:#17181f;border:1px solid #2a2c35;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+    .mp p{margin:0;font-size:12.5px;color:#9aa0b2}
+    .mp textarea{display:block;width:100%;height:190px;min-height:120px;resize:vertical;background:#0f1015;color:#e6e8f0;border:1px solid #2a2c35;border-radius:8px;padding:10px;font:12.5px/1.45 ui-monospace,Consolas,monospace;box-sizing:border-box;outline:none}
+    .mp textarea:focus{border-color:#4c8dff}
+    .mp .lin{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#9aa0b2}.mp .qtd.bad{color:#f2686a}
+    .mp .go{margin:0;font-size:13px;padding:11px 8px}.mp .dois{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .mp .msg{color:#fcd34d;min-height:0}.mp .msg.bad{color:#fca5a5}.mp .msg:empty{display:none}
     .aj label{display:block;font-size:12px;color:#8b90a0;margin:6px 0 4px}
     .aj input{width:100%;height:36px;box-sizing:border-box;padding:0 14px;border-radius:18px;border:1px solid #2a2c35;background:#16171c;color:#fff;outline:none}
     .aj input:focus{border-color:#4c8dff}
@@ -570,6 +577,14 @@ const chrome = (() => {
     .col:nth-child(1)>*{grid-column:1}.col:nth-child(2)>*{grid-column:2}.col:nth-child(3)>*{grid-column:3}
     .col>.ct{grid-row:1}.col>.cartao{grid-row:2}.col>.r3,.col>.lin2{grid-row:3}.col>.stt{grid-row:5}.col:nth-child(1)>.stt:empty{display:none}
     .col>.pop{grid-row:2;align-self:end;z-index:4;display:flex;flex-direction:column;gap:8px;margin:6px;padding:10px;background:#17181f;border:1px solid #2a2c35;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.6);max-height:calc(100% - 12px);overflow:auto}.col>.pop[hidden]{display:none}.pop>*{flex:none}
+    .col>.cp{grid-row:2;z-index:5;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:6px;padding:10px;background:#17181f;border:1px solid #2a2c35;border-radius:12px;box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#3a3d4a transparent}
+    .cp>*{flex:none}.cp h4{margin:0;font-size:14px;color:#ececf0}.cp p{margin:0;font-size:12px;color:#9aa0b2}
+    .cp textarea,.cp input{width:100%;box-sizing:border-box;background:#0f1015;color:#e6e8f0;border:1px solid #2a2c35;border-radius:8px;outline:none}
+    .cp textarea{flex:1;min-height:90px;resize:none;padding:10px;font:12.5px/1.45 ui-monospace,Consolas,monospace}
+    .cp input{height:36px;padding:0 10px;font:inherit;font-size:13px}.cp textarea:focus,.cp input:focus{border-color:#4c8dff}
+    .cp .qtd{align-self:flex-end;font-size:12px;color:#9aa0b2}
+    .cp .gr{flex:none;height:auto;min-height:38px;padding:4px 8px;font-size:.85rem;line-height:1.2;white-space:normal}
+    .cp .msg{min-height:0;color:#fcd34d}.cp .msg.bad{color:#fca5a5}.cp .msg:empty{display:none}
     .col:nth-child(1)>.pop{grid-column:1}.col:nth-child(2)>.pop{grid-column:2}.col:nth-child(3)>.pop{grid-column:3}
     .jqs-l:empty,.aj:empty{display:none}
     .dh .chv.auto{margin:0 0 0 auto;white-space:nowrap}.dh .chv.auto+.bt{margin-left:0}
@@ -975,7 +990,7 @@ const chrome = (() => {
   function pedido(direto) {
     if (modoPronta) {   // prévia já enviada: uma imagem só; o Estúdio gera só o vídeo (Grok); quem sobe vem das marcações
       return { origem: 'leona', chat: chatPainel.id ? chatPainel : chatAtual(), caso: casoDe(), pessoas: [{ n: 1, vivo: false, fotos: [prontaSrc] }],
-        opcoes: { pronta: true, ajuste: ajuste.trim(), direto: true } };
+        opcoes: Object.assign({ pronta: true, ajuste: ajuste.trim(), direto: true }, promptColado.trim() ? { colado: promptColado.trim() } : {}) };   // prompt colado: vai EXATO ao Grok (o servidor já aceita em /api/leona/pedido)
     }
     const idx = k => pessoas.map((p, i) => p[k] ? i + 1 : 0).filter(Boolean);
     let chegada = null;
@@ -1416,13 +1431,15 @@ const chrome = (() => {
     }).join('');
 
     const rolEsq = ($('#corpo .esq') || {}).scrollTop || 0, rolDir = ($('#corpo .dir') || {}).scrollTop || 0;   // redesenhar não pode levar as duas colunas de volta ao topo
+    const focoMeu = mp && mp.el.contains(sombra.activeElement) ? sombra.activeElement : null;
     $('#corpo').innerHTML = `
       <div class="esq"><div class="sec-t"><h5>Fotos do cliente <span id="nfotos">(${fotosSel.length})</span></h5><button class="troca ${buscando ? 'buscando' : ''}" id="antigas">${rotuloBusca()}</button></div>
         <div class="sec-s">Clique numa foto para colocar na pessoa marcada.</div>
         <div class="fotos">${fotosSel.map(f => `<div class="foto" data-f="${f.id}"><img src="${esc(f.src)}">${f.externa ? '<span class="fora">de fora</span>' : ''}${uso(f.id)}${AMPLIAR}</div>`).join('') || '<div class="vazio">Nenhuma foto achada neste chat.</div>'}</div>
         ${nossasSel.length ? `<div class="sec-t seg2"><h5>Prévias já enviadas (${nossasSel.length})</h5></div><div class="sec-s">Clique numa prévia para gerar só o vídeo dela.</div><div class="fotos">${nossasSel.map(f => `<div class="foto" data-pronta="${f.id}" style="${modoPronta && prontaSrc === f.src ? 'outline:2px solid #4c8dff' : ''}"><img src="${esc(f.src)}">${modoPronta && prontaSrc === f.src ? '<span class="uso">escolhida</span>' : ''}${AMPLIAR}</div>`).join('')}</div>` : ''}</div>
       <div class="dir" id="dir">
-        ${modoPronta ? `<div class="avpr"><div class="l1"><span>Usando uma prévia já enviada</span><button class="troca" id="tirapronta">Cancelar</button></div><div class="l2">${prontaSrc ? 'Só o vídeo será gerado (sem gastar prévia).' : 'Escolha a prévia na coluna ao lado.'}</div></div>` : ''}
+        ${modoPronta ? `<div class="avpr"><div class="l1"><span>Usando uma prévia já enviada</span><button class="troca" id="tirapronta">Cancelar</button></div><div class="l2">${prontaSrc ? 'Só o vídeo será gerado (sem gastar prévia).' : 'Escolha a prévia na coluna ao lado.'}</div></div>
+        <div class="aj" style="margin:0 0 14px"><label for="pcol">Colar meu prompt (opcional)</label><textarea id="pcol" rows="3" maxlength="4096" placeholder="Cole aqui o prompt do vídeo. Ele vai exato ao Grok, só neste vídeo. Vazio: usa o texto padrão." style="width:100%;box-sizing:border-box;border:1px solid #2a2a31;background:#16161a;color:#ececf0;border-radius:8px;padding:8px 12px;font-size:.85rem;outline:none;resize:vertical;font-family:inherit">${esc(promptColado)}</textarea></div>` : ''}
         <div class="passo"><b>1</b><span>Quantas pessoas?</span>${n === 2 || n === 3 ? `<button class="troca" id="juntos" aria-pressed="${emJuntos()}" title="As ${n === 3 ? 'três' : 'duas'} pessoas aparecem na mesma foto: cole uma foto só e diga quem faleceu" style="${emJuntos() ? 'background:#4c8dff;color:#fff;border-color:#4c8dff' : ''}">${IC.pessoas} Mesma foto</button>` : ''}</div>
         <div class="seg">${(aniv ? [1] : [1, 2, 3, 4]).map(k => `<button data-n="${k}" class="${k === n ? 'on' : ''}">${k} ${k === 1 ? 'pessoa' : 'pessoas'}</button>`).join('')}${aniv ? '' : `<button data-n="5" class="mais ${n > 4 ? 'on' : ''}" title="Mais pessoas (5 a 8)" aria-label="Mais pessoas, de 5 a 8" style="flex:0 0 44px">+</button>`}</div>
         ${n > 4 ? `<div class="seg">${[5, 6, 7, 8].map(k => `<button data-n="${k}" class="${k === n ? 'on' : ''}">${k} pessoas</button>`).join('')}</div>` : ''}
@@ -1434,14 +1451,16 @@ const chrome = (() => {
         <div class="passo" style="margin-top:14px"><b>${modoPronta && n < 2 ? 2 : 3}</b><span>Gerar</span></div>
         <div class="dicac">${dica()}</div>
         <label class="chv" title="Ligada: só aparecem os botões 'e enviar' (a prévia e o vídeo, quando ficam prontos, vão sozinhos para o cliente, mesmo que você já esteja em outro chat). Desligada: só aparecem os botões comuns e você envia à mão."><input type="checkbox" id="chaveauto" ${autoEnvio ? 'checked' : ''}><i></i><span>Envio automático ao cliente</span></label>
-        ${casoDe() && !modoPronta ? '<button class="maisop" id="meuprompt" title="Seu texto do vídeo só para você (não muda o padrão dos outros)">Meu prompt</button>' : ''}
         <div class="bgrid">
           <button class="go" id="gdireto" ${ok ? '' : 'disabled'}>${modoPronta ? (autoEnvio ? 'Gerar só o vídeo e enviar' : 'Gerar só o vídeo') : (aniv ? (autoEnvio ? 'Gerar aniversário e enviar' : 'Gerar aniversário') : (autoEnvio ? 'Gerar homenagem e enviar' : 'Gerar homenagem'))}</button>
           ${modoPronta ? '' : `<button class="go sec" id="gprevia" ${ok ? '' : 'disabled'}>${autoEnvio ? 'Gerar só a prévia e enviar' : 'Gerar só a prévia'}</button>`}
         </div>
         <div class="msg ${msg.startsWith('!') ? 'bad' : ''}" id="msg">${esc(msg.replace(/^!/, ''))}</div>
+        ${casoDe() && !modoPronta ? `<button class="maisop" id="meuprompt" aria-expanded="${meuAberto()}" title="Seu texto do vídeo só para você (não muda o padrão dos outros)">${meuAberto() ? IC.fecha : IC.abre} Meu prompt</button>` : ''}
       </div>`;
     { const e = $('#corpo .esq'), d = $('#corpo .dir'); if (e) e.scrollTop = rolEsq; if (d) d.scrollTop = rolDir; }
+    if (mp && !meuAberto()) mp = null;   // mudou o caso (ou virou prévia pronta): o texto de um caso nunca fica aberto em outro
+    if (mp) { $('#dir').appendChild(mp.el); if (focoMeu) focoMeu.focus({ preventScroll: true }); }
     ligar();
     agendarRascunho();
   }
@@ -1484,12 +1503,13 @@ const chrome = (() => {
     const troca = $('#troca'); if (troca) troca.onclick = () => { pessoas.reverse(); ativa = 0; desenhar(); };
     $('#mais').onclick = () => { mais = !mais; desenhar(); };
     const mic = $('#ajmic'); if (mic) mic.onclick = () => falar(mic, $('#aj'));
+    const pcol = $('#pcol'); if (pcol) pcol.oninput = () => { promptColado = pcol.value; };
     const aj = $('#aj'); if (aj) aj.oninput = () => { ajuste = aj.value; $('#mais').innerHTML = rotuloMais(); };
     // chave ligada: só os botões "... e enviar" (o arquivo vai sozinho ao cliente); desligada: só os botões comuns (você envia à mão)
     $('#gdireto').onclick = () => enviar(true, autoEnvio);
     if ($('#gprevia')) $('#gprevia').onclick = () => enviar(false, autoEnvio);
     $('#corpo').querySelectorAll('[data-pronta]').forEach(e => e.onclick = () => { const f = ((lembrar() || {}).nossas || []).find(x => x.id === +e.dataset.pronta); if (!f) return; modoPronta = true; prontaSrc = f.src; msg = ''; desenhar(); });
-    if ($('#tirapronta')) $('#tirapronta').onclick = () => { modoPronta = false; prontaSrc = ''; desenhar(); };
+    if ($('#tirapronta')) $('#tirapronta').onclick = () => { modoPronta = false; prontaSrc = ''; promptColado = ''; desenhar(); };
     if ($('#meuprompt')) $('#meuprompt').onclick = abrirMeuPrompt;
     $('#chaveauto').onchange = e => { autoEnvio = e.target.checked; try { chrome.storage.local.set({ autoEnvio }); } catch (x) {} desenhar(); };
   }
@@ -1529,32 +1549,46 @@ const chrome = (() => {
     } else pintarBusca();
   }
   // ---- "Meu prompt": o editor muda o texto do vídeo SÓ para ele (por caso). O padrão dos outros não muda. ----
+  // Abre no próprio painel, abaixo de "Gerar só a prévia" (pedido de 04/12): nada de janela no meio da tela.
+  let mp = null, pedindoMeu = false;            // o menu aberto: { caso, el }
+  const rascMeu = {};                           // texto escrito e ainda não salvo, por caso: fechar sem querer não o perde
+  function meuAberto() { return !!mp && !modoPronta && mp.caso === casoDe(); }
   async function abrirMeuPrompt() {
-    const caso = casoDe(); if (!caso) return;
-    let r = null; try { r = await chrome.runtime.sendMessage({ tipo: 'meu_prompt_get', caso }); } catch (e) {}
+    if (meuAberto()) { mp = null; return desenhar(); }
+    const caso = casoDe(), dono = chatPainel.id; if (!caso || pedindoMeu) return;
+    let r = null; pedindoMeu = true;
+    try { r = await chrome.runtime.sendMessage({ tipo: 'meu_prompt_get', caso }); } catch (e) {} finally { pedindoMeu = false; }
+    if (!painelDe(dono) || !$('#meuprompt') || casoDe() !== caso) return;   // a tela já é outra: a resposta atrasada não abre nada
     if (!r || !r.ok) { msg = '!Não consegui abrir o seu prompt agora. ' + ((r && r.erro) || ''); return desenhar(); }
-    const padrao = r.dados.padrao || '', meu = r.dados.meu || '';
-    const d = document.createElement('div'); d.className = 'mpd'; d.id = 'mpd';
-    d.innerHTML = `<div class="mpc"><h3>Meu prompt do vídeo · ${esc(caso)}</h3>
-      <p>${meu ? 'Você está usando o SEU texto neste caso. Os outros editores continuam com o padrão.' : 'Hoje este caso usa o texto padrão. Se você mudar e salvar, só os SEUS vídeos deste caso usam o seu texto.'}</p>
-      <textarea id="mptxt" spellcheck="false"></textarea>
-      <div class="lin"><button class="go" id="mpsalva">Salvar só para mim</button><button class="go sec" id="mppadrao">Voltar ao padrão</button><button class="go sec" id="mpfecha">Fechar</button><span class="qtd" id="mpqtd"></span></div>
-      <div class="msg" id="mpmsg"></div></div>`;
-    ($('#veu') || document.body).appendChild(d);
-    const ta = d.querySelector('#mptxt'); ta.value = meu || padrao;
-    const conta = () => { const q = d.querySelector('#mpqtd'); q.textContent = ta.value.length + ' / 4096'; q.className = 'qtd' + (ta.value.length > 4096 ? ' bad' : ''); };
-    ta.oninput = conta; conta();
+    const padrao = r.dados.padrao || '';
+    let salvo = r.dados.meu || padrao;
+    const d = document.createElement('div'); d.className = 'mp'; d.id = 'mpd';
+    d.innerHTML = `<p id="mpsobre"></p>
+      <textarea id="mptxt" spellcheck="false" aria-label="Meu prompt do vídeo"></textarea>
+      <div class="lin"><span>Caso ${esc(caso)}</span><span class="qtd" id="mpqtd"></span></div>
+      <button class="go" id="mpsalva">Salvar só para mim</button>
+      <div class="dois"><button class="go sec" id="mppadrao">Voltar ao padrão</button><button class="go sec" id="mpfecha">Fechar</button></div>
+      <div class="msg" id="mpmsg"></div>`;
+    const ta = d.querySelector('#mptxt'); ta.value = caso in rascMeu ? rascMeu[caso] : salvo;
     const fala = (t, ruim) => { const m = d.querySelector('#mpmsg'); m.textContent = t; m.className = 'msg' + (ruim ? ' bad' : ''); };
-    d.querySelector('#mpfecha').onclick = () => { d.remove(); desenhar(); };
-    d.querySelector('#mpsalva').onclick = async () => {
-      if (ta.value.length > 4096) return fala('O texto passa de 4096 letras. O Grok recusa mais que isso.', true);
-      const s = await chrome.runtime.sendMessage({ tipo: 'meu_prompt_set', caso, texto: ta.value }).catch(() => null);
-      if (s && s.ok) fala(s.dados && s.dados.meu ? 'Salvo. Os seus próximos vídeos deste caso usam este texto.' : 'Este texto é igual ao padrão: voltou ao padrão.'); else fala((s && s.erro) || 'Não salvou. Tente de novo.', true);
+    const sobre = () => { d.querySelector('#mpsobre').textContent = salvo !== padrao ? 'Você está usando o SEU texto neste caso. Os outros editores continuam com o padrão.' : 'Hoje este caso usa o texto padrão. Se você mudar e salvar, só os SEUS vídeos deste caso usam o seu texto.'; };
+    const conta = () => { const q = d.querySelector('#mpqtd'); q.textContent = ta.value.length + ' / 4096'; q.className = 'qtd' + (ta.value.length > 4096 ? ' bad' : ''); };
+    // com o menu no painel dá para clicar em "Gerar" sem salvar: avisa que o texto escrito ainda não vale
+    const pendente = () => { if (ta.value === salvo) { delete rascMeu[caso]; fala(''); } else { rascMeu[caso] = ta.value; fala('Ainda não salvo: o vídeo só usa este texto depois de salvar.'); } };
+    ta.oninput = () => { conta(); pendente(); };
+    sobre(); conta(); if (ta.value !== salvo) pendente();
+    const gravar = async (texto, dito) => {
+      const s = await chrome.runtime.sendMessage({ tipo: 'meu_prompt_set', caso, texto }).catch(() => null);
+      if (!s || !s.ok) return fala((s && s.erro) || 'Não salvou. Tente de novo.', true);
+      salvo = (s.dados && s.dados.meu) || padrao; delete rascMeu[caso];
+      if (!texto) { ta.value = padrao; conta(); }
+      sobre(); fala(dito || (s.dados && s.dados.meu ? 'Salvo. Os seus próximos vídeos deste caso usam este texto.' : 'Este texto é igual ao padrão: voltou ao padrão.'));
     };
-    d.querySelector('#mppadrao').onclick = async () => {
-      const s = await chrome.runtime.sendMessage({ tipo: 'meu_prompt_set', caso, texto: '' }).catch(() => null);
-      if (s && s.ok) { ta.value = padrao; conta(); fala('Voltou ao padrão.'); } else fala((s && s.erro) || 'Não salvou. Tente de novo.', true);
-    };
+    d.querySelector('#mpfecha').onclick = () => { mp = null; desenhar(); };
+    d.querySelector('#mpsalva').onclick = () => ta.value.length > 4096 ? fala('O texto passa de 4096 letras. O Grok recusa mais que isso.', true) : gravar(ta.value);
+    d.querySelector('#mppadrao').onclick = () => gravar('', 'Voltou ao padrão.');
+    mp = { caso, el: d }; desenhar();
+    const col = $('#dir'); col.scrollTop += Math.min(d.getBoundingClientRect().bottom - col.getBoundingClientRect().bottom + 12, $('#meuprompt').getBoundingClientRect().top - col.getBoundingClientRect().top - 8);
   }
   // ---- "Deu certo / Deu erro" no vídeo pronto: ajuda o Misael a achar qual texto funciona ----
   const MOTIVOS_AVAL = ['Jesus não abraçou', 'Não subiu a escada', 'Rosto mudou', 'Roupa mudou', 'Pessoa errada subiu', 'Outro'];
@@ -1639,6 +1673,7 @@ const chrome = (() => {
     const falhou = texto => { if (!painelDe(ch)) return foraDaTela(ch, texto); msg = '!' + texto; desenhar(); };
     if (modoPronta) {   // app antigo não conhece "prévia já enviada" e geraria uma prévia nova (gasta crédito): confere a versão antes
       let v = 0; try { const pg = await chrome.runtime.sendMessage({ tipo: 'ping' }); const m = /^(\d+)\.(\d+)/.exec((pg && pg.dados && pg.dados.versao) || ''); if (m) v = +m[1] * 1000 + +m[2]; } catch (e) {}
+      if (promptColado.trim() && v < 9000) return falhou('O aplicativo do Estúdio deste computador ainda é antigo para colar o prompt. Feche e abra o aplicativo (ele se atualiza sozinho) e tente de novo.');
       if (v < 8071) return falhou('O aplicativo do Estúdio deste computador ainda é antigo para usar a prévia já enviada. Feche e abra o aplicativo (ele se atualiza sozinho) e tente de novo.');
     }
     { const av = await avisoCrianca(ped); if (av) return falhou(av); }
@@ -1655,7 +1690,7 @@ const chrome = (() => {
   let rascunho = null, tRasc = null;
   const chaveRasc = ch => 'rasc_' + ch;
   async function lerRascunho(ch) { try { return (await chrome.storage.local.get(chaveRasc(ch)))[chaveRasc(ch)] || null; } catch (e) { return null; } }
-  function limparRascunho(ch) { modoPronta = false; prontaSrc = ''; marcas.clear(); marcasChat = ''; clearTimeout(tRasc); rascunho = null; try { chrome.storage.local.remove(chaveRasc(ch)); } catch (e) {} }
+  function limparRascunho(ch) { modoPronta = false; prontaSrc = ''; promptColado = ''; marcas.clear(); marcasChat = ''; clearTimeout(tRasc); rascunho = null; try { chrome.storage.local.remove(chaveRasc(ch)); } catch (e) {} }
   function agendarRascunho() {
     if (!$('#veu').classList.contains('on') || !$('#gdireto')) return;   // só quando o menu está na tela (não no andamento)
     const ch = chatPainel.id || chatAtual().id; if (!ch) return;
@@ -1684,6 +1719,27 @@ const chrome = (() => {
     const livre = pessoas.findIndex(p => !p.foto); ativa = livre >= 0 ? livre : 0;
     if (!faltou || final) rascunho = null;   // faltou foto: tenta de novo depois de buscar as antigas
   }
+
+  // ---------- comparar rostos (o Estúdio calcula; aqui só se mostra a imagem pronta) ----------
+  // Pedido assim que a prévia fica pronta, mesmo com "Detalhes" fechado ou o painel fechado, para estar carregado no clique.
+  const rostosPed = {}, rostosIndo = new Set();
+  let rostosMudou = () => {};      // a tela da homenagem redesenha a gaveta
+  const buscaRostos = pid => {     // pergunta ao Estúdio (a cada 3 s, até 3 min) até o comparativo ficar pronto
+    const r = rostosPed[pid];
+    if (rostosIndo.has(pid) || (r && r.estado !== 'pedido' && r.estado !== 'lendo' && !(r.estado === 'erro' && Date.now() - r.quando > 30000))) return;
+    rostosIndo.add(pid);
+    let voltas = 0;
+    const passo = () => chrome.runtime.sendMessage({ tipo: 'rostos', id: pid }).then(r => {
+      const j = (r && r.ok && r.dados) ? r.dados : { estado: 'erro', msg: (r && r.erro) || 'Não consegui falar com o Estúdio.' };
+      rostosPed[pid] = Object.assign({}, j, { quando: Date.now() });
+    }).catch(() => { rostosPed[pid] = { estado: 'erro', msg: 'Não consegui falar com o Estúdio.', quando: Date.now() }; }).then(() => {
+      const e = rostosPed[pid].estado;
+      if ((e === 'pedido' || e === 'lendo') && ++voltas < 60) setTimeout(passo, 3000); else rostosIndo.delete(pid);
+      rostosMudou();
+    });
+    passo();
+  };
+  const preparaRostos = pv => { if (pv && pv.id && pv.id !== 'pronta' && pv.estado === 'pronto') buscaRostos(pv.id); };
 
   // ---------- devolver ao chat de origem ----------
   // O aviso do envio é DE CADA homenagem: o envio de uma cliente nunca aparece na tela de outra (30/11).
@@ -1757,6 +1813,7 @@ const chrome = (() => {
         let r; try { r = await chrome.runtime.sendMessage({ tipo: 'status', id }); } catch (e) { continue; }
         const d = r && r.dados; if (!d) continue;
         if (!d.id) { vigia.delete(ch); continue; }
+        preparaRostos(d.previa);
         const pronta = !!(d.previa && (d.previa.estado === 'pronto' || d.previa.estado === 'pronta'));
         const videoPronto = d.direto !== false && !!(d.video && d.video.estado === 'pronto');
         // erro (prévia, vídeo, montagem...) não encerra a vigia nem apaga o envio automático: o editor pode clicar em "Tentar novamente" e o pedido novo vai sozinho ao cliente; só desiste depois de 3 h
@@ -2209,21 +2266,20 @@ const chrome = (() => {
           <div class="stt" id="r-msg"></div></section>
         <section class="col"><div class="ct"><span>2 · Prévia · cliente</span><span id="p-pill"></span></div>
           <div class="cartao" id="c-previa"></div>
-          <div class="lin2"><button class="gr env-b" id="e-previa" data-curto="Enviar" disabled><span class="longo">Enviar prévia ao cliente</span></button><button class="gr sec ic" id="f-previa" title="Tela cheia" aria-label="Tela cheia" disabled>${IC.telaCheia}</button><button class="gr sec ic" id="b-previa" title="Baixar a prévia" aria-label="Baixar" disabled>${IC.baixar}</button><button class="gr sec ic abre" data-abre="2" aria-expanded="false" title="Refazer" aria-label="Refazer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg></button></div>
-          <div class="stt" id="s-previa"></div>
-          <div class="pop" data-pop="2" hidden><button class="gr sec" id="r2-previa" title="Gera uma prévia nova a partir das fotos originais (não pede vídeo)">Refazer só a prévia</button></div></section>
+          <div class="lin2"><button class="gr env-b" id="e-previa" data-curto="Enviar" disabled><span class="longo">Enviar prévia ao cliente</span></button><button class="gr sec ic" id="f-previa" title="Tela cheia" aria-label="Tela cheia" disabled>${IC.telaCheia}</button><button class="gr sec ic" id="b-previa" title="Baixar a prévia" aria-label="Baixar" disabled>${IC.baixar}</button><button class="gr sec ic abre" id="r2-previa" title="Refazer só a prévia (gera uma nova das fotos originais, sem pedir vídeo)" aria-label="Refazer só a prévia"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg></button></div>
+          <div class="stt" id="s-previa"></div></section>
         <section class="col"><div class="ct"><span id="v-tit">3 · Vídeo</span><span id="v-pill"></span></div>
           <div class="cartao" id="c-video"></div>
-          <div class="lin2"><button class="gr env-b" id="e-video" data-curto="Enviar" disabled><span class="longo">Enviar vídeo ao cliente</span></button><button class="gr sec ic" id="f-video" title="Tela cheia" aria-label="Tela cheia" disabled>${IC.telaCheia}</button><button class="gr sec ic" id="b-video" title="Baixar o vídeo" aria-label="Baixar" disabled>${IC.baixar}</button><button class="gr sec ic abre" data-abre="3" aria-expanded="false" title="Refazer" aria-label="Refazer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg></button></div>
-          <div class="stt" id="s-video"></div>
-          <div class="pop" data-pop="3" hidden><button class="gr sec" id="r2-video" title="Gera um vídeo novo com a MESMA prévia, sem gerar prévia nova">Refazer só o vídeo</button></div></section>
+          <div class="lin2"><button class="gr env-b" id="e-video" data-curto="Enviar" disabled><span class="longo">Enviar vídeo ao cliente</span></button><button class="gr sec ic" id="f-video" title="Tela cheia" aria-label="Tela cheia" disabled>${IC.telaCheia}</button><button class="gr sec ic" id="b-video" title="Baixar o vídeo" aria-label="Baixar" disabled>${IC.baixar}</button><button class="gr sec ic abre" id="r2-video" title="Refazer só o vídeo (mesma prévia, sem gerar prévia nova)" aria-label="Refazer só o vídeo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg></button></div>
+          <div class="stt" id="s-video"></div></section>
       </div>
       <aside class="gdet" id="gdet" hidden></aside><div class="rodape"><div id="erro"></div><div class="dicac" id="dicaenv"></div><div id="msgenv" class="aviso"></div></div></div>`;
     telaEnvio = id;
     repintarEnvio = () => { if (telaEnvio === id && ultimaPintura && dados) ultimaPintura(); };
     // ícone de refazer em cada coluna: as opções abrem por cima da imagem daquela coluna, sem encolher a tela
     const poeRef = (n, ver) => { const p = $('[data-pop="' + n + '"]'), b = $('[data-abre="' + n + '"]'); if (!p || !b) return; p.hidden = !ver; b.setAttribute('aria-expanded', ver ? 'true' : 'false'); };
-    $('#corpo').querySelectorAll('[data-abre]').forEach(b => { b.onclick = () => { const n = b.dataset.abre, ver = $('[data-pop="' + n + '"]').hidden; ['1', '2', '3'].forEach(x => poeRef(x, ver && x === n)); }; });
+    let rascCola = null;   // o que foi escrito no "Colar meu prompt" desta homenagem e ainda não foi enviado
+    $('#corpo').querySelectorAll('[data-abre]').forEach(b => { b.onclick = () => { const n = b.dataset.abre, ver = $('[data-pop="' + n + '"]').hidden; if (n === '1' && $('#cpd')) $('#cpd').remove(); ['1', '2', '3'].forEach(x => poeRef(x, ver && x === n)); }; });
     let erroAberto = '';   // deu erro: abre sozinho uma vez, porque a saída é refazer
     $('#novo').onclick = () => { clearInterval(relogio); abrir(true); };
     $('#d-auto').onchange = async e => {   // liga ou desliga o envio automático desta homenagem
@@ -2251,7 +2307,6 @@ const chrome = (() => {
     let corrPendente = '', sigDiario = '';   // corrPendente: correção do prompt digitada enquanto a prévia ainda gerava
     // ---- gaveta "Detalhes" (igual à do app): tempos e os textos usados na prévia e no vídeo ----
     let gaveta = false; const promptsPed = {};
-    const rostosPed = {}; let rostosBusca = false;   // comparativo dos rostos (o Estúdio calcula; aqui só se mostra a imagem pronta)
     const fmtT = s => { s = Math.max(0, Math.floor(s || 0)); const m = Math.floor(s / 60), r = s % 60; return (m < 10 ? '0' : '') + m + ':' + (r < 10 ? '0' : '') + r; };
     const aberto = {};   // prompts abertos ("ver prompt")
     let sigGav = '';
@@ -2269,7 +2324,7 @@ const chrome = (() => {
         else if (rs && (rs.estado === 'erro' || rs.estado === 'sem')) h += `<div class="mut">${esc(rs.msg || 'Não consegui comparar os rostos.')}</div>`;
         else h += `<div class="mut">Procurando os rostos…${rs && rs.espera_s > 25 ? ' (o Estúdio precisa estar aberto neste computador)' : ''}</div>`;
         h += '</div>';
-        if (!rs || rs.estado === 'pedido' || rs.estado === 'lendo' || (rs.estado === 'erro' && Date.now() - (rs.quando || 0) > 30000)) buscaRostos(pv.id);
+        buscaRostos(pv.id);
       }
       if (e && e.total != null) h += `<div class="cel"><div class="ctit">Tempos</div><div class="tempo">⏱ ${fmtT(e.total)} no total<br>Prévia ${fmtT(e.previa)} · Vídeo ${fmtT(e.video)} · Montagem ${fmtT(e.montagem)}</div></div>`;
       for (const [nome, ped] of [['Prompt da prévia', d.previa], ['Prompt do vídeo', d.video]]) {
@@ -2291,15 +2346,7 @@ const chrome = (() => {
       g.querySelectorAll('[data-vp]').forEach(b => { b.onclick = () => { aberto[b.dataset.vp] = !aberto[b.dataset.vp]; pintaGaveta(); }; });
       g.querySelectorAll('[data-cp]').forEach(b => { b.onclick = () => { const tx = (promptsPed[b.dataset.cp] || {}).texto || ''; navigator.clipboard.writeText(tx).then(() => { b.textContent = 'Copiado'; setTimeout(() => { b.textContent = 'Copiar'; }, 1500); }).catch(() => {}); }; });
     };
-    const buscaRostos = pid => {   // pergunta ao Estúdio (a cada 3 s) até o comparativo ficar pronto
-      if (rostosBusca) return; rostosBusca = true;
-      chrome.runtime.sendMessage({ tipo: 'rostos', id: pid }).then(r => {
-        const j = (r && r.ok && r.dados) ? r.dados : { estado: 'erro', msg: (r && r.erro) || 'Não consegui falar com o Estúdio.' };
-        rostosPed[pid] = Object.assign({}, j, { quando: Date.now() });
-      }).catch(() => { rostosPed[pid] = { estado: 'erro', msg: 'Não consegui falar com o Estúdio.', quando: Date.now() }; }).then(() => {
-        rostosBusca = false; sigGav = ''; if (gaveta) { pintaGaveta(); const rs = rostosPed[pid]; if (rs && (rs.estado === 'pedido' || rs.estado === 'lendo')) setTimeout(() => { if (gaveta) pintaGaveta(); }, 3000); }
-      });
-    };
+    rostosMudou = () => { if (telaEnvio === id && gaveta) { sigGav = ''; pintaGaveta(); } };
     $('#detalhes').onclick = () => { gaveta = !gaveta; sigGav = ''; pintaGaveta(); };
 
     const buscar = async (tipo, n) => {
@@ -2350,7 +2397,7 @@ const chrome = (() => {
         $('#c-orig').innerHTML = '';
         return;
       }
-      dados = d; casosPedido[id] = d.caso || ''; if (gaveta) pintaGaveta(true);
+      dados = d; casosPedido[id] = d.caso || ''; preparaRostos(d.previa); if (gaveta) pintaGaveta(true);
       { const sg = [d.estado, d.previa && d.previa.estado, d.video && d.video.estado, d.video && d.video.id, d.erro || (d.previa && d.previa.erro) || (d.video && d.video.erro) || ''].join('|');
         if (sg !== sigDiario) { sigDiario = sg; diario('estado', { id, e: d.estado, p: d.previa && d.previa.estado, v: d.video && d.video.estado, vid: d.video && d.video.id, ori: d.video && d.video.prompt_origem, er: d.erro || (d.previa && d.previa.erro) || (d.video && d.video.erro) || '' }); } }
       if (corrPendente && d.previa && d.previa.id && d.previa.id !== 'pronta' && d.previa.estado === 'pronto') { const tc = corrPendente; corrPendente = ''; pedirCorrecao(d.previa.id, tc, null); }   // a prévia ficou pronta: gera o vídeo com a correção guardada
@@ -2568,21 +2615,27 @@ const chrome = (() => {
     };
     $('#r-corrige').onclick = corrigir;
     // "Colar meu prompt": o editor gerou o prompt em outro lugar (ChatGPT etc.). Vai EXATO ao Grok (sem trava de roupa nem nota) para ESTE vídeo só; o resumo dele vai para a lista dos que deram certo.
+    // Abre na coluna 1, por cima da foto original (pedido de 04/12): nada de janela no meio da tela.
     const colarPrompt = () => {
       if ($('#cpd')) return;
-      const d = document.createElement('div'); d.className = 'mpd'; d.id = 'cpd';
-      d.innerHTML = `<div class="mpc"><h3>Colar meu prompt</h3>
-        <p>Cole o prompt inteiro. Ele vai exatamente como está para o Grok, só neste vídeo (o padrão não muda).</p>
-        <textarea id="cptxt" spellcheck="false" placeholder="Cole aqui o prompt do vídeo"></textarea>
-        <input class="avn" id="cpres" maxlength="300" placeholder="Resumo (opcional): o que este prompt faz de diferente. Ex.: Jesus desce mais cedo">
-        <div class="lin"><button class="go" id="cpgera">Gerar vídeo com este prompt</button><button class="go sec" id="cpfecha">Cancelar</button><span class="qtd" id="cpqtd"></span></div>
-        <div class="msg" id="cpmsg"></div></div>`;
-      ($('#veu') || document.body).appendChild(d);
+      const col = $('#c-orig').parentElement, d = document.createElement('div'); d.className = 'cp'; d.id = 'cpd';
+      d.innerHTML = `<h4>Colar meu prompt</h4>
+        <p>Vai exato ao Grok, só neste vídeo (o padrão não muda).</p>
+        <textarea id="cptxt" spellcheck="false" aria-label="Prompt do vídeo" placeholder="Cole aqui o prompt do vídeo"></textarea>
+        <span class="qtd" id="cpqtd"></span>
+        <input id="cpres" maxlength="300" aria-label="Resumo (opcional)" placeholder="Resumo (opcional)" title="O que este prompt faz de diferente. Ex.: Jesus desce mais cedo">
+        <button class="gr" id="cpgera">Gerar vídeo com este prompt</button><button class="gr sec" id="cpfecha">Cancelar</button>
+        <div class="msg" id="cpmsg"></div>`;
+      poeRef('1', false);
+      col.appendChild(d);
       const ta = d.querySelector('#cptxt'), q = d.querySelector('#cpqtd');
       const fala = (t, ruim) => { const m = d.querySelector('#cpmsg'); m.textContent = t; m.className = 'msg' + (ruim ? ' bad' : ''); };
-      ta.oninput = () => { q.textContent = ta.value.length + ' letras'; };
-      ta.focus();
-      d.querySelector('#cpfecha').onclick = () => d.remove();
+      const res = d.querySelector('#cpres');
+      const conta = () => { q.textContent = ta.value.length + ' letras'; };
+      if (rascCola) { ta.value = rascCola.txt; res.value = rascCola.res; }
+      ta.oninput = res.oninput = () => { rascCola = { txt: ta.value, res: res.value }; conta(); };
+      conta(); ta.focus({ preventScroll: true });
+      d.querySelector('#cpfecha').onclick = () => { rascCola = null; d.remove(); };
       d.querySelector('#cpgera').onclick = async () => {
         const txt = ta.value.trim(), resumo = d.querySelector('#cpres').value.trim();
         if (txt.length < 50) return fala('Cole o prompt inteiro (está muito curto).', true);
@@ -2604,20 +2657,22 @@ const chrome = (() => {
         bt.disabled = false;
         diario('cola_prompt', { ok: !!(r && r.ok), n: txt.length, er: (r && r.erro) || '' });
         if (!r || !r.ok) { if (!d.isConnected) foraDaTela(chatId, (r && r.erro) || 'Não achei o Estúdio.'); return fala((r && r.erro) || 'Não achei o Estúdio.', true); }
-        d.remove(); if (painelDe(chatId)) acompanhar(pv.id === 'pronta' ? r.id : id, chatId); else foraDaTela(chatId, GUARDADO);
+        rascCola = null; d.remove(); if (painelDe(chatId)) acompanhar(pv.id === 'pronta' ? r.id : id, chatId); else foraDaTela(chatId, GUARDADO);
       };
     };
     $('#r-cola').onclick = colarPrompt;
-    $('#r2-previa').onclick = () => refazer(false);   // só a prévia (fotos originais), sem pedir vídeo
-    $('#r2-video').onclick = async () => {   // só o vídeo: a prévia está certa, então não gera prévia nova
+    // um clique já refaz (não há menu no meio): o botão fica travado enquanto pede, para o segundo clique não pagar outro
+    const umaVez = (sel, f) => { const b = $(sel); b.onclick = async () => { if (b.disabled) return; b.disabled = true; try { await f(); } finally { b.disabled = false; } }; };
+    umaVez('#r2-previa', () => refazer(false));   // só a prévia (fotos originais), sem pedir vídeo
+    umaVez('#r2-video', async () => {   // só o vídeo: a prévia está certa, então não gera prévia nova
       const m = $('#r-msg'); m.className = 'stt';
       const pv = dados && dados.previa;
       if (!pv || !pv.id) { m.className = 'stt bad'; m.textContent = 'Espere o pedido aparecer e tente de novo.'; return; }
       if (mudouMarcacao(pv)) { m.className = 'stt bad'; m.textContent = MSG_MARCACAO; return; }
       if (pv.id === 'pronta') { diario('refaz_video', { pronta: 1 }); return refazer(true, true); }   // prévia já enviada: mesmo pedido de novo (mesma imagem), só o vídeo
       if (pv.estado !== 'pronto') { m.className = 'stt bad'; m.textContent = pv.estado === 'erro' || pv.erro ? 'A prévia deu erro: use Refazer só a prévia.' : 'Espere a prévia ficar pronta para refazer o vídeo.'; return; }
-      await pedirCorrecao(pv.id, '', $('#r2-video'));
-    };
+      await pedirCorrecao(pv.id, '', null);
+    });
     refazerHook = () => refazer(true);
     $('#r-direto').onclick = () => refazer(true);
     $('#r-previa').onclick = () => refazer(false);
@@ -2633,7 +2688,7 @@ const chrome = (() => {
     for (let i = 0; i < 14; i++) { lembrar(); if (Date.now() - chatDesde >= ESTAVEL_MS) break; await esperar(200); }   // acabou de trocar de contato: espera a Leona terminar de redesenhar
     chatPainel = chatAtual();
     fotosSel = lerFotos();
-    pessoas = []; aniv = false; juntos = false; jq = '2f'; ativa = 0; mais = false; ajuste = ''; msg = ''; telaEnvio = ''; if (ed) fecharEditor();
+    pessoas = []; aniv = false; juntos = false; jq = '2f'; ativa = 0; mais = false; ajuste = ''; promptColado = ''; msg = ''; telaEnvio = ''; mp = null; if (ed) fecharEditor();
     setN(1);
     $('#veu').classList.add('on');
     const ch = chatPainel.id;
