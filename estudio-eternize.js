@@ -1,7 +1,7 @@
-// Estúdio Eternize — controle remoto, versão 0.17.60 (gerado por leona/gerar.py)
+// Estúdio Eternize — controle remoto, versão 0.17.62 (gerado por leona/gerar.py)
 (function () {
 'use strict';
-const VERSAO_SCRIPT = '0.17.60';
+const VERSAO_SCRIPT = '0.17.62';
 // Faz o código da extensão (content.js) rodar no Tampermonkey: cria um "chrome" de mentira com as mesmas funções
 // (guardar dados, falar com o Estúdio deste computador). O código do menu é o MESMO da extensão.
 const chrome = (() => {
@@ -404,6 +404,7 @@ const chrome = (() => {
     .fer .cerdas{transform-origin:11px 13px}.fer:hover .cerdas{animation:pincelar .9s ease-in-out infinite}
     @keyframes pincelar{50%{transform:rotate(-20deg)}}
     .ferr hr{flex:none;width:44px;margin:4px 0;border:0;border-top:1px solid #2a2c35}.ferr .empurra{flex:1}
+    .ctl.ang input{width:150px}.ctl.ang .tb.q{padding:2px 9px;min-width:0}.ctl.ang em{min-width:52px;text-align:center}
     .ctl{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:#c9cdda}.ctl input{width:104px;margin:0;accent-color:#4c8dff;cursor:pointer}.ctl em{font-style:normal;font-size:12px;color:#9aa0b2;min-width:46px}
     .edit-top .tb:disabled{cursor:default}.edit .tb .ico{transition:transform .25s ease}.edit .tb:not(:disabled):hover .ico{transform:scale(1.2)}
     .zoom{display:flex;align-items:center;gap:6px}.zoom em{font-style:normal;font-size:13px;min-width:48px;text-align:center}.tb.q{width:32px;height:32px;padding:0;justify-content:center}
@@ -1068,9 +1069,15 @@ const chrome = (() => {
     c.translate(cv.width / 2, cv.height / 2);
     if (e.flip) c.scale(-1, 1);          // espelhar: sempre de um lado para o outro, como se vê na tela
     c.rotate(rot * Math.PI / 2);
-    c.scale(k, k);
+    const a = (e.ang || 0) * Math.PI / 180;   // endireitar: gira a foto em volta do meio e aproxima só o necessário (sem cantos pretos)
+    c.rotate(a);
+    c.scale(k * escalaAng(e.ang || 0, sw, sh), k * escalaAng(e.ang || 0, sw, sh));
     c.drawImage(img, -sw / 2, -sh / 2);
     return cv;
+  }
+  function escalaAng(graus, w, h) {   // quanto aproximar a foto para o giro livre não deixar borda vazia
+    const a = Math.abs(graus) * Math.PI / 180, co = Math.cos(a), si = Math.sin(a);
+    return Math.max(co + (h / w) * si, co + (w / h) * si);
   }
   // ---------- borrar rosto com pincel ----------
   // cada traço: r (raio) e pts (o caminho), em unidades da LARGURA da foto já girada
@@ -1127,6 +1134,11 @@ const chrome = (() => {
   const alturaDe = e => { const r = ((e.rot % 4) + 4) % 4, w = e.img.naturalWidth, h = e.img.naturalHeight; return r % 2 ? w / h : h / w; };   // altura da foto girada, em larguras
   const espelharTracos = ts => ts.map(t => ({ ...t, pts: t.pts.map(([x, y]) => [1 - x, y]) }));
   const girarTracos = (ts, passo, hn) => ts.map(t => ({ ...t, r: t.r / hn, pts: t.pts.map(([x, y]) => passo > 0 ? [1 - y / hn, x / hn] : [y / hn, (1 - x) / hn]) }));
+  // muda o ângulo: os traços do borrão giram e aproximam junto com a foto (em unidades da largura; o meio da foto fica parado)
+  function angularTracos(ts, dv, razao, hn) {
+    const a = dv * Math.PI / 180, co = Math.cos(a), si = Math.sin(a), cx = .5, cy = hn / 2;
+    return ts.map(t => ({ ...t, r: t.r * razao, pts: t.pts.map(([x, y]) => { const dx = x - cx, dy = y - cy; return [cx + razao * (dx * co - dy * si), cy + razao * (dx * si + dy * co)]; }) }));
+  }
   function renderFinal(img, e, maxSide) {
     const base = renderBase(img, e, 6000);
     borrar(base, e.tracos, e.forca);
@@ -1148,7 +1160,7 @@ const chrome = (() => {
     const fim = renderFinal(img, estado, 1800);
     const blob = await new Promise(r => fim.toBlob(r, 'image/jpeg', 0.92));
     p.editada = { b64: await blobParaB64(blob), thumb: renderFinal(img, estado, 480).toDataURL('image/jpeg', 0.85) };
-    p.edit = { rot: ((estado.rot % 4) + 4) % 4, flip: estado.flip, crop: estado.crop ? { ...estado.crop } : null, tracos: (estado.tracos || []).slice(), forca: estado.forca || 3, borrada: temBorrao(estado.tracos || [], alturaDe({ img, rot: estado.rot })) };
+    p.edit = { rot: ((estado.rot % 4) + 4) % 4, flip: estado.flip, ang: estado.ang || 0, crop: estado.crop ? { ...estado.crop } : null, tracos: (estado.tracos || []).slice(), forca: estado.forca || 3, borrada: temBorrao(estado.tracos || [], alturaDe({ img, rot: estado.rot })) };
   }
 
   async function abrirEditor(i) {
@@ -1168,8 +1180,8 @@ const chrome = (() => {
       const img = await carregarOriginal(f.src);
       if (!ed || ed.fotoId !== fid) return;   // trocou de foto enquanto carregava
       ed.src = f.src;
-      const g = p.foto === fid && p.edit ? p.edit : (giros[f.src] || { rot: 0, flip: false });
-      ed.img = img; ed.rot = g.rot; ed.flip = g.flip;
+      const g = p.foto === fid && p.edit ? p.edit : (giros[f.src] || { rot: 0, flip: false, ang: 0 });
+      ed.img = img; ed.rot = g.rot; ed.flip = g.flip; ed.ang = g.ang || 0;
       ed.crop = p.foto === fid && p.edit && p.edit.crop ? { ...p.edit.crop } : { ...CORTE_INICIAL };
       ed.tracos = p.foto === fid && p.edit && p.edit.tracos ? p.edit.tracos.slice() : []; ed.forca = (p.foto === fid && p.edit && p.edit.forca) || 3; ed.hist = []; ed.ferramenta = 'recortar'; ed.zoom = 1;
       ed.carregando = false;
@@ -1189,8 +1201,10 @@ const chrome = (() => {
         + (ed.ferramenta === 'borrar' ? `<label class="ctl">Força <input type="range" data-forca min="1" max="5" step="1" value="${ed.forca}" title="Vale para todo o borrão desta foto"><em data-forca-nome>${FORCAS[ed.forca - 1]}</em></label>` : '')
         + `<button class="tb" data-ed="limpar" title="Tirar todo o borrão" ${ed.tracos.length ? '' : 'disabled'}>${IC.lixeira} Apagar tudo</button>`;
     const fer = (a, icone, nome, titulo, mais = '') => `<button class="fer${ed.ferramenta === a ? ' at' : ''}" data-ed="${a}" title="${titulo}" ${mais}>${icone}<span>${nome}</span></button>`;
+    const vang = vistoAng(), txtAng = (vang > 0 ? '+' : '') + vang.toFixed(1).replace('.', ',') + '°';
+    const endireitar = `<div class="ctl ang" title="Endireitar a foto: arraste para inclinar, ou use os botões − e + para ajustar de meio em meio grau"><span>Ângulo</span><button class="tb q" data-ed="angmenos" aria-label="Girar meio grau para a esquerda">−</button><input type="range" data-ang min="-45" max="45" step="0.5" value="${vang}"><button class="tb q" data-ed="angmais" aria-label="Girar meio grau para a direita">+</button><em data-ang-nome>${txtAng}</em><button class="tb" data-ed="angzero" title="Voltar o ângulo para 0°" ${vang ? '' : 'disabled'}>Zerar</button></div>`;
     $('#edit').innerHTML = `
-      <div class="edit-top"><h4>Recortar a pessoa ${ed.i + 1}</h4>${opcoes}</div>
+      <div class="edit-top"><h4>Recortar a pessoa ${ed.i + 1}</h4>${endireitar}${opcoes}</div>
       <div class="edit-meio"><div class="edit-pes"><span>Fotos do cliente (${fotosSel.length})</span>${miniaturas}</div>
       <div class="ferr">${fer('recortar', IC.recortar, 'Recortar', 'Moldura do recorte')}${fer('borrar', IC.borrar, 'Borrar', 'Pincel de borrar (B)')}${fer('borracha', IC.borracha, 'Borracha', 'Tirar o borrão de um pedaço (E)')}<hr>
         ${fer('esq', IC.girarEsq, 'Girar esq.', 'Girar à esquerda')}${fer('dir', IC.girarDir, 'Girar dir.', 'Girar à direita')}${fer('flip', IC.espelho, 'Espelhar', 'Espelhar a foto')}<span class="empurra"></span>
@@ -1205,6 +1219,13 @@ const chrome = (() => {
     $('#edit').querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { if (+b.dataset.pick !== ed.fotoId) escolherFoto(+b.dataset.pick); });
     const tam = $('#edit [data-pincel]');
     if (tam) { tam.oninput = () => mudarPincel(+tam.value); tam.onchange = esconderPonta; }
+    const ang = $('#edit [data-ang]');
+    if (ang) {
+      let antesAng = null;
+      ang.oninput = () => { if (!ed.img || ed.carregando) return; antesAng = antesAng || retratoEdicao(); mudarAngulo(+ang.value, false); };
+      ang.onchange = () => { if (antesAng && antesAng.ang !== (ed.ang || 0)) guardarPasso(antesAng); antesAng = null; };
+      ang.ondblclick = () => acaoEditor('angzero');
+    }
     const forca = $('#edit [data-forca]');
     if (forca) {
       let antesForca = null;
@@ -1269,17 +1290,34 @@ const chrome = (() => {
     const ec = $('#ec'); if (!ec || !ed.base) return;
     ec.getContext('2d').drawImage(ed.base, 0, 0, ec.width, ec.height); borrar(ec, ed.tracos, ed.forca);
   }
-  const retratoEdicao = () => ({ rot: ed.rot, flip: ed.flip, crop: { ...ed.crop }, forca: ed.forca, tracos: ed.tracos });   // os traços prontos não mudam mais
+  const retratoEdicao = () => ({ rot: ed.rot, flip: ed.flip, ang: ed.ang || 0, crop: { ...ed.crop }, forca: ed.forca, tracos: ed.tracos });   // os traços prontos não mudam mais
   const botoes = () => {
     const d = $('#edit [data-ed="desfazer"]'), l = $('#edit [data-ed="limpar"]');
     if (d) d.disabled = !ed.hist.length; if (l) l.disabled = !ed.tracos.length;
   };
   function guardarPasso(r = retratoEdicao()) { ed.hist.push(r); if (ed.hist.length > 100) ed.hist.shift(); botoes(); }
+  // o número da tela é o que se VÊ (positivo = foto girada no sentido do relógio); guardado no sentido da foto original, por causa do espelho
+  const vistoAng = () => (ed.flip ? -1 : 1) * (ed.ang || 0);
+  function mudarAngulo(v, passo) {
+    v = Math.round(lim(v, -45, 45) * 2) / 2;
+    const novo = ed.flip ? -v : v, antes = ed.ang || 0;
+    if (novo === antes) return;
+    if (passo) guardarPasso();
+    const sw = ed.img.naturalWidth, sh = ed.img.naturalHeight;
+    ed.tracos = angularTracos(ed.tracos, v - vistoAng(), escalaAng(novo, sw, sh) / escalaAng(antes, sw, sh), alturaDe(ed));
+    ed.ang = novo; giros[ed.src] = { rot: ed.rot, flip: ed.flip, ang: novo };
+    atualizarAngulo();
+  }
+  function atualizarAngulo() {   // refaz só a foto (sem montar a tela de novo), para o controle deslizante acompanhar o dedo
+    const base = renderBase(ed.img, ed, 1600); ed.base = base; pintaFoto();
+    const v = vistoAng(), r = $('#edit [data-ang]'), n = $('#edit [data-ang-nome]'), z = $('#edit [data-ed="angzero"]');
+    if (r) r.value = v; if (n) n.textContent = (v > 0 ? '+' : '') + v.toFixed(1).replace('.', ',') + '°'; if (z) z.disabled = !v;
+  }
   function desfazer() {
     const h = ed.hist.pop(); if (!h) return;
-    const girou = h.rot !== ed.rot || h.flip !== ed.flip;
+    const girou = h.rot !== ed.rot || h.flip !== ed.flip, angulou = (h.ang || 0) !== (ed.ang || 0);
     Object.assign(ed, h, { crop: { ...h.crop } });
-    if (girou) { giros[ed.src] = { rot: ed.rot, flip: ed.flip }; ed.zoom = 1; return desenharEditor(); }
+    if (girou || angulou) { giros[ed.src] = { rot: ed.rot, flip: ed.flip, ang: ed.ang || 0 }; if (girou) ed.zoom = 1; return desenharEditor(); }
     pintaFoto(); posCorte(); botoes();
     const f = $('#edit [data-forca]'); if (f) { f.value = ed.forca; $('#edit [data-forca-nome]').textContent = FORCAS[ed.forca - 1]; }
   }
@@ -1362,18 +1400,20 @@ const chrome = (() => {
     if (a === 'recortar' || a === 'borrar' || a === 'borracha') { if (ed.ferramenta === a) return; ed.ferramenta = a; return desenharEditor(); }
     if (a === 'zmais' || a === 'zmenos') return aplicarZoom(ed.zoom * (a === 'zmais' ? 1.25 : .8));
     if (a === 'zajustar') return aplicarZoom(1);
-    const girou = () => { giros[ed.src] = { rot: ed.rot, flip: ed.flip }; ed.crop = { ...CORTE_INICIAL }; ed.zoom = 1; desenharEditor(); };   // o giro fica lembrado para os próximos recortes desta foto
+    const girou = () => { giros[ed.src] = { rot: ed.rot, flip: ed.flip, ang: ed.ang || 0 }; ed.crop = { ...CORTE_INICIAL }; ed.zoom = 1; desenharEditor(); };   // o giro fica lembrado para os próximos recortes desta foto
     // o borrão acompanha a foto: se sumisse ao girar, o rosto iria sem borrar
     if (a === 'esq' || a === 'dir') { guardarPasso(); const passo = a === 'dir' ? 1 : -1; ed.tracos = girarTracos(ed.tracos, ed.flip ? -passo : passo, alturaDe(ed)); ed.rot += passo; return girou(); }
     if (a === 'flip') { guardarPasso(); ed.tracos = espelharTracos(ed.tracos); ed.flip = !ed.flip; return girou(); }
+    if (a === 'angzero') { if (!ed.ang) return; return mudarAngulo(0, true); }
+    if (a === 'angmenos' || a === 'angmais') return mudarAngulo(vistoAng() + (a === 'angmais' ? .5 : -.5), true);
     if (a === 'limpar') { if (!ed.tracos.length) return; guardarPasso(); ed.tracos = []; pintaFoto(); return botoes(); }
     if (a === 'desfazer') return desfazer();
     if (a === 'usar') {
-      const { i, fotoId, img, rot, flip, forca } = ed, crop = { ...ed.crop }, tracos = ed.tracos.slice();
+      const { i, fotoId, img, rot, flip, forca, ang } = ed, crop = { ...ed.crop }, tracos = ed.tracos.slice();
       $('#edit').querySelectorAll('button').forEach(b => { b.disabled = true; });
       try {
         pessoas[i].foto = fotoId;      // o recorte vai para o quadrado que abriu esta tela
-        await aplicarEstado(i, img, { rot, flip, crop, tracos, forca });
+        await aplicarEstado(i, img, { rot, flip, ang, crop, tracos, forca });
         const prox = pessoas.findIndex(q => !q.foto);   // o marcador já pula para a próxima pessoa sem foto
         ativa = prox >= 0 ? prox : i;
         msg = '';
@@ -1764,6 +1804,7 @@ const chrome = (() => {
   const avisoDe = id => avisosEnvio.get(id) || '';
   const diz = (id, texto) => { avisosEnvio.set(id, texto); if (id === telaEnvio) mostrarMsg(); };
   // Um arquivo sobe uma vez só: enquanto envia (uns 30 s) o botão fica travado, e logo depois também (30/11: o 2º clique mandou o vídeo de novo).
+  const gerandoVideo = new Set();   // pedidos em que o botão "Gerar vídeo" acabou de ser clicado (trava o segundo clique)
   const enviando = new Set(), enviadoEm = new Map(), PAUSA_ENVIADO = 8000;   // chaves "pedido:previa" / "pedido:video"
   const recemEnviado = k => Date.now() - (enviadoEm.get(k) || 0) < PAUSA_ENVIADO;
   const entregasDe = new Map();    // pedido -> o que o Estúdio já registrou como entregue
@@ -2505,7 +2546,7 @@ const chrome = (() => {
         // 3 · vídeo
         const cv = $('#c-video');
         $('#v-tit').textContent = '3 · Vídeo' + (d.video && d.video.criado ? ' · ' + d.video.criado.slice(0, 11) : '');
-        if (!direto) { $('#v-pill').innerHTML = ''; cv.dataset.sig = 'nv'; cv.innerHTML = '<div class="espera">Este pedido é só da prévia.<br>Para o vídeo, use "Gerar homenagem" ao lado.</div>'; }
+        if (!direto) { $('#v-pill').innerHTML = ''; cv.dataset.sig = 'nv'; cv.innerHTML = '<div class="espera">Este pedido é só da prévia.<br>Para o vídeo, clique em "Gerar vídeo" abaixo.</div>'; }
         else {
           const ve = !d.video ? 'espera' : videoPronto ? 'ok' : d.video.estado === 'erro' ? 'erro' : 'agora';
           $('#v-pill').innerHTML = ve === 'espera' ? '' : `<span class="pill ${ve}">${ve === 'ok' ? 'Pronto' : ve === 'erro' ? 'Erro' : d.video.estado === 'fila' ? 'Na fila' : 'Gerando'}</span>`;
@@ -2519,11 +2560,19 @@ const chrome = (() => {
               : '<div class="espera">O vídeo começa quando a prévia ficar pronta.</div>';
             ligaPlayer(); }
           if (ve === 'agora') { const tb = cv.querySelector('.espera b'); const t = cron('video', d.video.inicio); if (tb && tb.textContent !== t) tb.textContent = t; }
-          botaoEnvio('#e-video', 'video', videoPronto, ent.video, 'Enviar vídeo ao cliente', 'Enviar o vídeo de novo'); $('#f-video').disabled = !(videoPronto && uv); $('#b-video').disabled = !videoPronto;
+          if (videoPronto || !(d.video && d.video.estado === 'erro' && d.previa)) botaoEnvio('#e-video', 'video', videoPronto, ent.video, 'Enviar vídeo ao cliente', 'Enviar o vídeo de novo');   // vídeo com erro: o botão é o "Gerar vídeo" (mais abaixo)
+          $('#f-video').disabled = !(videoPronto && uv); $('#b-video').disabled = !videoPronto;
           $('#s-video').className = 'stt' + (ent.video ? ' ok' : ''); $('#s-video').innerHTML = (ent.video ? '<span class="env">' + IC.check + ' Enviado ao cliente às ' + esc(hora(ent.video)) + '</span>' : '') + '';
           if (videoPronto && d.video && d.video.id) { ultimoVideo = { id: d.video.id, aval: d.video.aval || '', perguntar: d.perguntar_antes !== false }; pintarAval(d.video.id, d.video.aval || ''); }
         }
         if (!direto) { $('#e-video').disabled = true; $('#f-video').disabled = true; $('#b-video').disabled = true; }
+        // sem vídeo (pedido só da prévia) ou com vídeo que deu erro: o botão vira "Gerar vídeo" (mesma ação de "Refazer só o vídeo"). Vídeo gerando ou pronto: nada muda.
+        { const bv = $('#e-video'), gerar = !videoPronto && (!direto || (d.video && d.video.estado === 'erro')) && !!d.previa;
+          if (gerar) {
+            const indo = gerandoVideo.has(id); const t = indo ? 'Pedindo o vídeo…' : 'Gerar vídeo';
+            bv.dataset.modo = 'gerar'; if (bv.dataset.rot !== t) { bv.dataset.rot = t; bv.dataset.curto = t; bv.title = t; bv.setAttribute('aria-label', t); bv.innerHTML = '<span class="longo">' + t + '</span><span class="ic-so">' + (indo ? IC.girando : IC.enviar) + '</span>'; }
+            bv.disabled = indo || !pronta;
+          } else if (bv.dataset.modo === 'gerar') { delete bv.dataset.modo; bv.dataset.rot = ''; } }
         $('#erro').innerHTML = erro ? `<div class="erro">${esc(erro)}</div>` : '';
         $('#dicaenv').textContent = (autoDe && (!ent.previa || (autoDe === 'video' && !ent.video))) ? (autoDe === 'video' ? 'Envio automático ligado: a prévia e o vídeo vão sozinhos ao cliente quando ficarem prontos.' : 'Envio automático ligado: a prévia vai ao cliente sozinha quando ficar pronta.') : (pronta || videoPronto) ? (videoPronto ? 'Confira o vídeo. Se ficou certo, clique em Enviar vídeo ao cliente; se algo deu errado, escreva a correção em "Mais opções" e gere um vídeo novo.' : autoEnviar ? 'Ao clicar em Enviar, o arquivo vai direto para o chat de origem, mesmo que você esteja em outro.' : 'O arquivo é colocado no chat de origem; você confere e aperta enviar.') : '';
         mostrarMsg();
@@ -2542,7 +2591,13 @@ const chrome = (() => {
     $('#e-previa').onclick = () => mandar('previa');
     $('#b-previa').onclick = () => devolver(id, chatId, 'previa', true);
     $('#f-previa').onclick = () => tela(null, '#im-previa');
-    $('#e-video').onclick = () => mandar('video');
+    $('#e-video').onclick = async () => {
+      const bv = $('#e-video');
+      if (bv.dataset.modo !== 'gerar') return mandar('video');
+      if (gerandoVideo.has(id)) return;   // já está pedindo: não paga outro vídeo
+      gerandoVideo.add(id); bv.disabled = true;
+      try { await $('#r2-video').onclick(); } finally { setTimeout(() => gerandoVideo.delete(id), 20000); }
+    };
     $('#b-video').onclick = () => devolver(id, chatId, 'video', true);
     $('#f-video').onclick = () => tela(null, '#im-video');
     // refazer: manda o mesmo pedido de novo (com o caso escolhido, na foto única), igual aos botões da primeira coluna do Estúdio
