@@ -2,7 +2,7 @@
 // @name         Estúdio Eternize (completo)
 // @namespace    eternize.estudio.completo
 // @icon         https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/icone.png
-// @version      0.17.64
+// @version      0.17.65
 // @description  Mostra as fotos que o cliente enviou no chat da Leona, separa por pessoa e manda para o Estúdio Eternize.
 // @updateURL    https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/estudio-completo.user.js
 // @downloadURL  https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/estudio-completo.user.js
@@ -22,10 +22,10 @@
 // @connect      raw.githubusercontent.com
 // ==/UserScript==
 
-// Estúdio Eternize — controle remoto, versão 0.17.64 (gerado por leona/gerar.py)
+// Estúdio Eternize — controle remoto, versão 0.17.65 (gerado por leona/gerar.py)
 (function () {
 'use strict';
-const VERSAO_SCRIPT = '0.17.64';
+const VERSAO_SCRIPT = '0.17.65';
 // Faz o código da extensão (content.js) rodar no Tampermonkey: cria um "chrome" de mentira com as mesmas funções
 // (guardar dados, falar com o Estúdio deste computador). O código do menu é o MESMO da extensão.
 const chrome = (() => {
@@ -1953,8 +1953,10 @@ const chrome = (() => {
   async function pegarArquivo(id, tipo) {
     const r = await chrome.runtime.sendMessage({ tipo: 'arquivo', id, arquivo: tipo, vid: tipo === 'video' ? (videoMostrado[id] || '') : '' });   // vid: o vídeo que o editor está VENDO é o que vai
     if (!r || !r.ok) throw new Error((r && r.erro) || 'Não consegui buscar o arquivo no Estúdio.');
-    const bin = atob(r.b64), bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    let bytes;
+    if (r.buf) bytes = new Uint8Array(r.buf);   // Tampermonkey: o arquivo já vem pronto (sem base64)
+    else { const bin = atob(r.b64); bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); }
+    if (!bytes.length) throw new Error('O arquivo chegou vazio.');
     return new File([bytes], tipo === 'video' ? 'homenagem.mp4' : 'previa.png', { type: r.mime.split(';')[0] });
   }
   function acharInputArquivo(mime) {
