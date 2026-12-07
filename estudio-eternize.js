@@ -1,7 +1,7 @@
-// Estúdio Eternize — controle remoto, versão 0.17.65 (gerado por leona/gerar.py)
+// Estúdio Eternize — controle remoto, versão 0.17.66 (gerado por leona/gerar.py)
 (function () {
 'use strict';
-const VERSAO_SCRIPT = '0.17.65';
+const VERSAO_SCRIPT = '0.17.66';
 // Faz o código da extensão (content.js) rodar no Tampermonkey: cria um "chrome" de mentira com as mesmas funções
 // (guardar dados, falar com o Estúdio deste computador). O código do menu é o MESMO da extensão.
 const chrome = (() => {
@@ -1006,7 +1006,7 @@ const chrome = (() => {
     }
     const idx = k => pessoas.map((p, i) => p[k] ? i + 1 : 0).filter(Boolean);
     let chegada = null;
-    if (n >= 2 && n <= 4 && pessoas.some(p => p.papel)) {
+    if (n >= 2 && n <= 8 && pessoas.some(p => p.papel)) {   // No céu / Chegou: 2 a 8 pessoas
       chegada = { espera: pessoas.map((p, i) => p.papel === 'espera' ? i + 1 : 0).filter(Boolean), chega: pessoas.map((p, i) => p.papel === 'chega' ? i + 1 : 0).filter(Boolean) };
     }
     if (emJuntos()) {
@@ -1474,7 +1474,7 @@ const chrome = (() => {
         ${emJuntos() && n === 2 ? `<div class="jq">${['1f2v', '1v2f', '2f'].map(q => BT('', 'data-jq="' + q + '"', NOMEJQ[q], jq === q)).join('')}</div>` : ''}
         ${emJuntos() && n === 3 ? `<div class="jq3">${['Da esquerda', 'Do meio', 'Da direita'].map((nm, k) => `<div class="j3l"><span>${nm}</span><div class="par">${BT('', 'data-j3="' + k + '" data-v="f"', IC.estrela + ' Faleceu', jq[2 + k] === 'f')}${BT('', 'data-j3="' + k + '" data-v="v"', IC.coracao + ' Está viva', jq[2 + k] === 'v')}</div></div>`).join('')}</div>` : ''}
         ${n >= 2 && !emJuntos() ? `<div class="par" data-est="${i}">${BT('', 'data-v="0"', IC.estrela + ' Faleceu', !p.vivo)}${BT('', 'data-v="1"', IC.coracao + ' Está viva', p.vivo)}</div>` : ''}
-        ${n >= 2 && n <= 4 && !emJuntos() ? `<div class="par ${p.vivo ? 'escondido' : ''}" data-papel="${i}">${BT('', 'data-pp="espera"', 'No céu', p.papel === 'espera')}${BT('', 'data-pp="chega"', 'Chegou', p.papel === 'chega')}</div>` : ''}
+        ${n >= 2 && n <= 8 && !emJuntos() ? `<div class="par ${p.vivo ? 'escondido' : ''}" data-papel="${i}">${BT('', 'data-pp="espera"', 'No céu', p.papel === 'espera')}${BT('', 'data-pp="chega"', 'Chegou', p.papel === 'chega')}</div>` : ''}
         ${mais && !emJuntos() ? `<div class="duo${aniv ? ' um' : ''}">${BT('sc', 'data-op="crianca"', 'Criança', p.crianca)}${aniv ? '' : BT('sc', 'data-op="bebe"', 'Bebê', p.bebe)}</div>
           <div class="duo${aniv ? ' um' : ''}">${aniv ? '' : BT('sc', 'data-op="animal"', 'Animal', p.animal)}${BT('sc' + (livre ? '' : ' oc'), 'data-op="semcamisa"', 'Sem camisa', p.semcamisa)}</div>
           <div class="duo${livre ? '' : ' oc'}">${BT('sc', 'data-op="calca"', 'Calça', p.calca)}${BT('sc', 'data-op="vestido"', 'Vestido', p.vestido)}</div>` : ''}
@@ -2233,7 +2233,7 @@ const chrome = (() => {
         <div class="mopl mv"><button class="o" data-m="mv" data-i="${i}" data-d="-1" title="Mover para a esquerda" aria-label="Mover para a esquerda" ${i === 0 ? 'disabled' : ''}>${SETA('M15 5l-7 7 7 7')}</button>${BO('flip', i, IC.espelho, q.flip, '', 'Espelhar a foto')}<button class="o" data-m="mv" data-i="${i}" data-d="1" title="Mover para a direita" aria-label="Mover para a direita" ${i === n - 1 ? 'disabled' : ''}>${SETA('M9 5l7 7-7 7')}</button></div>
         <div class="mopl fv">${BO('f', i, IM.fal + 'Faleceu', !q.viva, '', 'Faleceu')}${BO('v', i, IM.viva + 'Viva', q.viva, '', 'Está viva')}</div>
         <div class="mopm">${quemE(q, i)}${roupa(q, i)}</div>
-        ${n <= 4 ? `<div class="mopl${todasF ? '' : ' some'}">${BO('espera', i, 'No céu', q.papel === 'espera', '', 'Já está no céu: espera no meio da escada')}${BO('chega', i, 'Chegou', q.papel === 'chega', '', 'Acabou de falecer: sobe até quem espera')}</div>` : ''}</div>`;
+        ${n <= 8 ? `<div class="mopl${todasF ? '' : ' some'}">${BO('espera', i, 'No céu', q.papel === 'espera', '', 'Já está no céu: espera no meio da escada')}${BO('chega', i, 'Chegou', q.papel === 'chega', '', 'Acabou de falecer: sobe até quem espera')}</div>` : ''}</div>`;
     };
     const quemFaleceu = () => `<p class="mopt">Quem faleceu</p><div class="mopj">${letrasDe(jqm).length === 3
       ? ['Da esquerda', 'Do meio', 'Da direita'].map((nm, k) => `<div class="j3l"><span>${nm}</span>${BO('j3f', k, IM.fal + 'Faleceu', letrasDe(jqm)[k] === 'f', '', nm + ': faleceu')}${BO('j3v', k, IM.viva + 'Viva', letrasDe(jqm)[k] === 'v', '', nm + ': está viva')}</div>`).join('')
@@ -2262,7 +2262,7 @@ const chrome = (() => {
     const montar = async direto => {
       const marcados = lista.map(q => q.viva ? '' : q.papel);
       let chegada = null;
-      if (!juntosPed && n > 1 && n <= 4 && marcados.some(Boolean)) {
+      if (!juntosPed && n > 1 && n <= 8 && marcados.some(Boolean)) {
         if (lista.some((q, i) => !q.viva && !marcados[i]) || !marcados.includes('espera') || !marcados.includes('chega')) return fala('Marque cada pessoa que faleceu: "No céu" ou "Chegou". Tem que ter pelo menos uma de cada.', true);
         chegada = { espera: marcados.map((x, i) => x === 'espera' ? i + 1 : 0).filter(Boolean), chega: marcados.map((x, i) => x === 'chega' ? i + 1 : 0).filter(Boolean) };
       }
