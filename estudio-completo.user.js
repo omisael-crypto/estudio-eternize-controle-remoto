@@ -2,7 +2,7 @@
 // @name         Estúdio Eternize (completo)
 // @namespace    eternize.estudio.completo
 // @icon         https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/icone.png
-// @version      0.17.63
+// @version      0.17.64
 // @description  Mostra as fotos que o cliente enviou no chat da Leona, separa por pessoa e manda para o Estúdio Eternize.
 // @updateURL    https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/estudio-completo.user.js
 // @downloadURL  https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/estudio-completo.user.js
@@ -22,10 +22,10 @@
 // @connect      raw.githubusercontent.com
 // ==/UserScript==
 
-// Estúdio Eternize — controle remoto, versão 0.17.63 (gerado por leona/gerar.py)
+// Estúdio Eternize — controle remoto, versão 0.17.64 (gerado por leona/gerar.py)
 (function () {
 'use strict';
-const VERSAO_SCRIPT = '0.17.63';
+const VERSAO_SCRIPT = '0.17.64';
 // Faz o código da extensão (content.js) rodar no Tampermonkey: cria um "chrome" de mentira com as mesmas funções
 // (guardar dados, falar com o Estúdio deste computador). O código do menu é o MESMO da extensão.
 const chrome = (() => {
@@ -56,7 +56,7 @@ const chrome = (() => {
   const pedir = (url, opc = {}) => new Promise((ok, erro) => {
     GM_xmlhttpRequest({
       method: opc.method || 'GET', url, data: opc.body, responseType: opc.binario ? 'arraybuffer' : 'text', timeout: opc.tempo || 60000,
-      headers: Object.assign({ 'X-Estudio': '1' }, opc.body ? { 'Content-Type': 'application/json' } : {}),
+      headers: Object.assign({ 'X-Estudio': '1' }, opc.range ? { Range: opc.range } : {}, opc.body ? { 'Content-Type': 'application/json' } : {}),
       onload: r => ok(r), onerror: () => erro(new Error('Falha de conexão')), ontimeout: () => erro(new Error('Tempo esgotado')),
     });
   });
@@ -108,7 +108,26 @@ const chrome = (() => {
       if (msg.tipo === 'status') { const r = await estudio('/api/leona/status?id=' + encodeURIComponent(msg.id)); return { ok: r.status === 200, dados: r.json }; }
       if (msg.tipo === 'arquivo') {
         const porta = await acharPorta();
-        const r = await pedir('http://127.0.0.1:' + porta + '/api/leona/arquivo?id=' + encodeURIComponent(msg.id) + '&tipo=' + encodeURIComponent(msg.arquivo) + (msg.n != null ? '&n=' + Number(msg.n) : '') + (msg.ver ? '&ver=1' : '') + (msg.vid && /^v\d+$/.test(msg.vid) ? '&vid=' + msg.vid : ''), { binario: true, tempo: 180000 });
+        const urlArq = 'http://127.0.0.1:' + porta + '/api/leona/arquivo?id=' + encodeURIComponent(msg.id) + '&tipo=' + encodeURIComponent(msg.arquivo) + (msg.n != null ? '&n=' + Number(msg.n) : '') + (msg.ver ? '&ver=1' : '') + (msg.vid && /^v\d+$/.test(msg.vid) ? '&vid=' + msg.vid : '');
+        // vídeo grande (12 MB): em PC ocupado a conexão caía no meio ("Falha de conexão"). Busca em pedaços de 1 MB (o Estúdio aceita Range) e repete só o pedaço que falhou.
+        let r;
+        if (msg.arquivo === 'video') {
+          const PED = 1 << 20; let total = 0, ini = 0, tent = 0; const partes = []; let mime = '';
+          while (total === 0 || ini < total) {
+            let rr;
+            try { rr = await pedir(urlArq, { binario: true, tempo: 60000, range: 'bytes=' + ini + '-' + (ini + PED - 1) }); } catch (e) { if (++tent > 6) return { ok: false, erro: String((e && e.message) || e) + ' (pedaço ' + Math.floor(ini / PED) + ', ' + tent + ' tentativas)' }; await new Promise(f => setTimeout(f, 1500 * tent)); continue; }
+            tent = 0;
+            if (rr.status !== 200 && rr.status !== 206) { let erro = 'O Estúdio respondeu ' + rr.status + '.'; try { erro = JSON.parse(new TextDecoder().decode(rr.response)).erro || erro; } catch (e) {} return { ok: false, erro }; }
+            mime = mime || cab(rr, 'content-type');
+            const cr = /bytes\s+(\d+)-(\d+)\/(\d+)/i.exec(cab(rr, 'content-range') || '');
+            if (rr.status === 200 || !cr) { partes.length = 0; partes.push(new Uint8Array(rr.response)); total = ini = partes[0].length; break; }   // o Estúdio mandou tudo de uma vez
+            total = +cr[3]; partes.push(new Uint8Array(rr.response)); ini += partes[partes.length - 1].length;
+            if (!partes[partes.length - 1].length) return { ok: false, erro: 'O Estúdio mandou um pedaço vazio.' };
+          }
+          const all = new Uint8Array(total); let o = 0; for (const b of partes) { all.set(b, o); o += b.length; }
+          return { ok: true, mime: mime || 'video/mp4', buf: all.buffer };
+        }
+        r = await pedir('http://127.0.0.1:' + porta + '/api/leona/arquivo?id=' + encodeURIComponent(msg.id) + '&tipo=' + encodeURIComponent(msg.arquivo) + (msg.n != null ? '&n=' + Number(msg.n) : '') + (msg.ver ? '&ver=1' : '') + (msg.vid && /^v\d+$/.test(msg.vid) ? '&vid=' + msg.vid : ''), { binario: true, tempo: 180000 });
         if (r.status !== 200) {
           let erro = 'O Estúdio respondeu ' + r.status + '.';
           try { erro = JSON.parse(new TextDecoder().decode(r.response)).erro || erro; } catch (e) {}
