@@ -2,7 +2,7 @@
 // @name         Estúdio Eternize (completo)
 // @namespace    eternize.estudio.completo
 // @icon         https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/icone.png
-// @version      0.17.67
+// @version      0.17.68
 // @description  Mostra as fotos que o cliente enviou no chat da Leona, separa por pessoa e manda para o Estúdio Eternize.
 // @updateURL    https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/estudio-completo.user.js
 // @downloadURL  https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/estudio-completo.user.js
@@ -22,10 +22,10 @@
 // @connect      raw.githubusercontent.com
 // ==/UserScript==
 
-// Estúdio Eternize — controle remoto, versão 0.17.67 (gerado por leona/gerar.py)
+// Estúdio Eternize — controle remoto, versão 0.17.68 (gerado por leona/gerar.py)
 (function () {
 'use strict';
-const VERSAO_SCRIPT = '0.17.67';
+const VERSAO_SCRIPT = '0.17.68';
 // Faz o código da extensão (content.js) rodar no Tampermonkey: cria um "chrome" de mentira com as mesmas funções
 // (guardar dados, falar com o Estúdio deste computador). O código do menu é o MESMO da extensão.
 const chrome = (() => {
@@ -170,7 +170,20 @@ const chrome = (() => {
   } catch (e) {}
 
   // ---- avisa o Estúdio, a cada minuto, que o controle remoto está ligado (o Estúdio mostra "conectado" no menu) ----
-  const batida = () => { estudio('/api/leona/controle', { method: 'POST', body: JSON.stringify({ versao: typeof VERSAO_SCRIPT !== 'undefined' ? VERSAO_SCRIPT : '' }), tempo: 5000 }).catch(() => {}); };
+  // ---- aba líder (0.17.68): com 10 abas da Leona abertas, TODAS consultavam o Estúdio do computador sem parar e a tela do editor travava em "Abrindo as fotos…".
+      // Agora só UMA aba (a que o editor está olhando) faz o trabalho de fundo (vigia dos pedidos, avisos, batida). Trava do navegador: ao fechar a aba líder, outra assume.
+      let __seg = 0;
+      const souLider = () => __seg > 0;
+      const pedirLideranca = roubar => {
+        let segurou = false;
+        try {
+          navigator.locks.request('estudio-lider', roubar ? { steal: true } : {}, () => { segurou = true; __seg++; return new Promise(() => {}); })
+            .catch(() => { if (segurou) { __seg--; pedirLideranca(false); } });   // outra aba (a que o editor abriu agora) tomou a liderança: esta fica na fila
+        } catch (e) { __seg++; }   // navegador sem a trava: todas as abas trabalham, como antes
+      };
+      pedirLideranca(document.visibilityState === 'visible');
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !souLider()) pedirLideranca(true); });
+      const batida = () => { if (!souLider()) return; estudio('/api/leona/controle', { method: 'POST', body: JSON.stringify({ versao: typeof VERSAO_SCRIPT !== 'undefined' ? VERSAO_SCRIPT : '' }), tempo: 5000 }).catch(() => {}); };
   setTimeout(batida, 1500); setInterval(batida, 60000);
 
   // ---- atualização: confere o GitHub a cada 5 min (e ao voltar para a aba) e AVISA na tela quando há versão nova pronta ----
@@ -1891,13 +1904,20 @@ const chrome = (() => {
       autoEnvio = (await chrome.storage.local.get({ autoEnvio: true })).autoEnvio !== false;
       if ($('#gdireto')) desenhar();
     } catch (e) {}
-    try {
-      const todo = await chrome.storage.local.get(null);
-      for (const [k, v] of Object.entries(todo)) {
-        if (k.startsWith('hist_') && Array.isArray(v) && v[0] && Date.now() - v[0].t < 864e5 && !vigia.has(k.slice(5))) vigia.set(k.slice(5), v[0].id);
-        if (k.startsWith('aviso_')) avisos[k.slice(6)] = v;
-      }
-    } catch (e) {}
+    const vigiaFim = new Set();   // pedidos que já terminaram nesta aba: a releitura do histórico não os traz de volta
+    let ultHist = 0;
+    const lerHist = async idadeMax => {
+      ultHist = Date.now();
+      try {
+        const todo = await chrome.storage.local.get(null), comAviso = new Set();
+        for (const [k, v] of Object.entries(todo)) {
+          if (k.startsWith('hist_') && Array.isArray(v) && v[0] && Date.now() - v[0].t < idadeMax && !vigia.has(k.slice(5)) && !vigiaFim.has(v[0].id)) vigia.set(k.slice(5), v[0].id);
+          if (k.startsWith('aviso_')) { avisos[k.slice(6)] = v; comAviso.add(k.slice(6)); }   // a memória guarda o que as outras abas marcaram ou limparam (a bolinha "pronto" segue a memória do Tampermonkey)
+        }
+        for (const c of Object.keys(avisos)) if (!comAviso.has(c)) delete avisos[c];
+      } catch (e) {}
+    };
+    await lerHist(864e5);
     // ---- limpeza diária: apaga o que passou de 7 dias (pedidos guardados, rascunhos, avisos, históricos) para a memória do Tampermonkey não crescer ----
     try {
       const ULT = '__limpeza', VALE = 7 * 864e5, agora = Date.now();
@@ -1922,10 +1942,12 @@ const chrome = (() => {
     } catch (e) { console.warn('[Estúdio] limpeza da memória não rodou:', e); }
     const tentando = new Set();
     setInterval(async () => {
+      if (typeof souLider === 'function' && !souLider()) return;   // 0.17.68: só a aba líder vigia os pedidos (antes cada aba consultava o Estúdio de TODOS os chats do dia, a cada 4 s)
+      if (Date.now() - ultHist > 30000) await lerHist(2 * 3600e3);   // pedidos feitos em outra aba entram na vigia da líder
       for (const [ch, id] of [...vigia]) {
         let r; try { r = await chrome.runtime.sendMessage({ tipo: 'status', id }); } catch (e) { continue; }
         const d = r && r.dados; if (!d) continue;
-        if (!d.id) { vigia.delete(ch); continue; }
+        if (!d.id) { (vigiaFim.add(id), vigia.delete(ch)); continue; }
         preparaRostos(d.previa);
         const pronta = !!(d.previa && (d.previa.estado === 'pronto' || d.previa.estado === 'pronta'));
         const videoPronto = d.direto !== false && !!(d.video && d.video.estado === 'pronto');
@@ -1938,7 +1960,7 @@ const chrome = (() => {
         // envio automático: 'previa' manda só a prévia; 'video' ("Gerar homenagem e enviar") manda a prévia e depois o vídeo, cada um quando fica pronto
         let alvo = ''; try { alvo = (await chrome.storage.local.get('auto_' + id))['auto_' + id] || ''; } catch (e) {}
         if (alvo) {
-          if (erro) { try { chrome.storage.local.remove('auto_' + id); } catch (e) {} vigia.delete(ch); continue; }
+          if (erro) { try { chrome.storage.local.remove('auto_' + id); } catch (e) {} (vigiaFim.add(id), vigia.delete(ch)); continue; }
           const ent = d.entregas || {}, tentou = {};
           for (const x of ['previa', 'video']) { try { tentou[x] = !!(await chrome.storage.local.get('lock_' + id + '_' + x))['lock_' + id + '_' + x]; } catch (e) { tentou[x] = true; } }
           const querVideo = alvo === 'video' && d.direto !== false;
@@ -1954,11 +1976,11 @@ const chrome = (() => {
             } catch (e) {}
             tentando.delete(id);
           } else if (!vez && (ent.previa || tentou.previa) && (!querVideo || ent.video || tentou.video)) {   // não falta nada: desliga
-            try { chrome.storage.local.remove('auto_' + id); } catch (e) {} vigia.delete(ch);
+            try { chrome.storage.local.remove('auto_' + id); } catch (e) {} (vigiaFim.add(id), vigia.delete(ch));
           }
           continue;   // com envio automático pendente, continua vigiando
         }
-        if (videoPronto || erro || (d.direto === false && pronta)) vigia.delete(ch);
+        if (videoPronto || erro || (d.direto === false && pronta)) (vigiaFim.add(id), vigia.delete(ch));
       }
     }, 4000);
   })();
@@ -2066,6 +2088,7 @@ const chrome = (() => {
   // e manda no chat de alertas pela API da Leona, igual ao envio da prévia. O servidor entrega cada aviso a uma aba só e no máximo 1 a cada 2 minutos.
   let alertaOcupado = false;
   async function alertasVerificar() {
+    if (typeof souLider === 'function' && !souLider()) return;   // só a aba líder (0.17.68)
     if (alertaOcupado) return; alertaOcupado = true;
     try {
       const r = await chrome.runtime.sendMessage({ tipo: 'alerta_pegar' }).catch(() => null);
