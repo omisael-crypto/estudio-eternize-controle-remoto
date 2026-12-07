@@ -2,7 +2,7 @@
 // @name         Estúdio Eternize (completo)
 // @namespace    eternize.estudio.completo
 // @icon         https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/icone.png
-// @version      0.17.66
+// @version      0.17.67
 // @description  Mostra as fotos que o cliente enviou no chat da Leona, separa por pessoa e manda para o Estúdio Eternize.
 // @updateURL    https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/estudio-completo.user.js
 // @downloadURL  https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/estudio-completo.user.js
@@ -22,10 +22,10 @@
 // @connect      raw.githubusercontent.com
 // ==/UserScript==
 
-// Estúdio Eternize — controle remoto, versão 0.17.66 (gerado por leona/gerar.py)
+// Estúdio Eternize — controle remoto, versão 0.17.67 (gerado por leona/gerar.py)
 (function () {
 'use strict';
-const VERSAO_SCRIPT = '0.17.66';
+const VERSAO_SCRIPT = '0.17.67';
 // Faz o código da extensão (content.js) rodar no Tampermonkey: cria um "chrome" de mentira com as mesmas funções
 // (guardar dados, falar com o Estúdio deste computador). O código do menu é o MESMO da extensão.
 const chrome = (() => {
@@ -60,7 +60,6 @@ const chrome = (() => {
       onload: r => ok(r), onerror: () => erro(new Error('Falha de conexão')), ontimeout: () => erro(new Error('Tempo esgotado')),
     });
   });
-  const b64 = buf => { const by = new Uint8Array(buf); let bin = ''; for (let i = 0; i < by.length; i += 0x8000) bin += String.fromCharCode.apply(null, by.subarray(i, i + 0x8000)); return btoa(bin); };
   const cab = (r, nome) => { const m = new RegExp('^' + nome + ':\\s*(.*)$', 'im').exec(r.responseHeaders || ''); return m ? m[1].trim() : ''; };
   const json = r => { try { return JSON.parse(r.responseText); } catch (e) { return null; } };
 
@@ -143,7 +142,7 @@ const chrome = (() => {
         if (r.status !== 200) return { ok: false, erro: 'O servidor da foto respondeu ' + r.status + '.' };
         const by = new Uint8Array(r.response);
         const mime = by[0] === 0xff ? 'image/jpeg' : by[0] === 0x89 ? 'image/png' : by[0] === 0x52 ? 'image/webp' : (cab(r, 'content-type') || 'image/jpeg');
-        return { ok: true, mime, b64: b64(r.response) };
+        return { ok: true, mime, buf: r.response };   // sem base64 (0.17.67): o recorte abre a foto direto dos bytes
       }
       if (msg.tipo === 'leona_config') { const r = await estudio('/api/leona-config'); return { ok: r.status === 200, dados: r.json }; }
       if (msg.tipo === 'alerta_pegar') { const r = await estudio('/api/alerta/pegar'); return { ok: r.status === 200, dados: r.json }; }
@@ -1088,7 +1087,7 @@ const chrome = (() => {
     if (!origens.has(src)) {
       origens.set(src, (async () => {
         let r = /^data:/.test(src) ? null : await chrome.runtime.sendMessage({ tipo: 'baixar', url: src }).catch(() => null);
-        let url = /^data:/.test(src) ? src : r && r.ok ? 'data:' + r.mime + ';base64,' + r.b64 : '';
+        let url = /^data:/.test(src) ? src : r && r.ok ? (r.buf ? URL.createObjectURL(new Blob([r.buf], { type: r.mime })) : 'data:' + r.mime + ';base64,' + r.b64) : '';   // Tampermonkey: bytes direto (sem base64)
         if (!url) {   // plano B: a própria página (só funciona se o servidor das fotos liberar)
           const resp = await fetch(src);
           if (!resp.ok) throw new Error('Não consegui abrir a foto (' + resp.status + ').');
@@ -1182,9 +1181,16 @@ const chrome = (() => {
     const a = dv * Math.PI / 180, co = Math.cos(a), si = Math.sin(a), cx = .5, cy = hn / 2;
     return ts.map(t => ({ ...t, r: t.r * razao, pts: t.pts.map(([x, y]) => { const dx = x - cx, dy = y - cy; return [cx + razao * (dx * co - dy * si), cy + razao * (dx * si + dy * co)]; }) }));
   }
-  function renderFinal(img, e, maxSide) {
-    const base = renderBase(img, e, 6000);
+  function baseFinal(img, e, maxSide) {   // a foto girada e borrada, só do tamanho que o recorte de maxSide precisa (antes: sempre até 6000 px, e duas vezes)
+    const rot = ((e.rot % 4) + 4) % 4, rw = rot % 2 ? img.naturalHeight : img.naturalWidth, rh = rot % 2 ? img.naturalWidth : img.naturalHeight;
+    const c = e.crop || { x: 0, y: 0, w: 1, h: 1 };
+    const k = Math.min(1, maxSide / Math.max(1, c.w * rw), maxSide / Math.max(1, c.h * rh));
+    const base = renderBase(img, e, Math.min(6000, Math.ceil(Math.max(rw, rh) * k) + 2));
     borrar(base, e.tracos, e.forca);
+    return base;
+  }
+  function renderFinal(img, e, maxSide, pronta) {
+    const base = pronta || baseFinal(img, e, maxSide);
     const c = e.crop || { x: 0, y: 0, w: 1, h: 1 };
     const sx = Math.round(c.x * base.width), sy = Math.round(c.y * base.height);
     const sw = Math.max(1, Math.round(c.w * base.width)), sh = Math.max(1, Math.round(c.h * base.height));
@@ -1200,9 +1206,10 @@ const chrome = (() => {
 
   async function aplicarEstado(i, img, estado) {
     const p = pessoas[i];
-    const fim = renderFinal(img, estado, 1800);
+    const base = baseFinal(img, estado, 1800);   // uma vez só: a foto grande e a miniatura saem da mesma
+    const fim = renderFinal(img, estado, 1800, base);
     const blob = await new Promise(r => fim.toBlob(r, 'image/jpeg', 0.92));
-    p.editada = { b64: await blobParaB64(blob), thumb: renderFinal(img, estado, 480).toDataURL('image/jpeg', 0.85) };
+    p.editada = { b64: await blobParaB64(blob), thumb: renderFinal(img, estado, 480, base).toDataURL('image/jpeg', 0.85) };
     p.edit = { rot: ((estado.rot % 4) + 4) % 4, flip: estado.flip, ang: estado.ang || 0, crop: estado.crop ? { ...estado.crop } : null, tracos: (estado.tracos || []).slice(), forca: estado.forca || 3, borrada: temBorrao(estado.tracos || [], alturaDe({ img, rot: estado.rot })) };
   }
 
@@ -1237,7 +1244,8 @@ const chrome = (() => {
     if (!ed) return;
     const rolagem = ($('#edit').querySelector('.edit-pes') || {}).scrollTop || 0;   // a coluna de fotos não volta ao topo a cada clique
     const antes = $('#editcorpo'), rolFoto = antes ? [antes.scrollLeft, antes.scrollTop] : null;   // trocar de ferramenta não tira o zoom do lugar
-    const miniaturas = fotosSel.map(f => `<button class="pick ${f.id === ed.fotoId ? 'at' : ''}" data-pick="${f.id}" title="Usar esta foto"><img src="${esc(f.src)}"></button>`).join('');
+    const pesVelha = $('#edit .edit-pes'), sigPes = fotosSel.map(f => f.id).join(',');
+    const miniaturas = fotosSel.map(f => `<button class="pick ${f.id === ed.fotoId ? 'at' : ''}" data-pick="${f.id}" title="Usar esta foto"><img src="${esc(f.src)}" loading="lazy" decoding="async"></button>`).join('');
     const pinta = ed.ferramenta !== 'recortar';
     const opcoes = !pinta ? '<span class="res">Arraste a moldura sobre a pessoa e ajuste pelos pontos azuis.</span>'
       : `<label class="ctl">Tamanho <input type="range" data-pincel min="10" max="200" step="5" value="${pincel}" title="Teclas [ e ]"><em data-pincel-nome>${pincel}</em></label>`
@@ -1255,6 +1263,10 @@ const chrome = (() => {
       <div class="edit-corpo" id="editcorpo">${ed.carregando ? '<div class="ocupado">Abrindo a foto…</div>' : ed.erro ? `<div class="aviso bad">${esc(ed.erro)}</div>` : '<div class="stage" id="stage"><canvas id="ec"></canvas></div>'}</div></div>
       <div class="edit-rod"><div class="zoom"><button class="tb q" data-ed="zmenos" title="Afastar" aria-label="Afastar">${IC.zmenos}</button><em data-zoom>100%</em><button class="tb q" data-ed="zmais" title="Aproximar (ou a rodinha do mouse)" aria-label="Aproximar">${IC.zmais}</button><button class="tb" data-ed="zajustar" title="Ver a foto inteira">Ajustar à tela</button></div>
         <div style="display:flex;gap:8px"><button class="tb" data-ed="cancelar">Cancelar</button><button class="tb on" data-ed="usar" ${ed.img && !ed.carregando ? '' : 'disabled'} style="padding:9px 18px;font-weight:700">Usar como P${ed.i + 1}</button></div></div>`;
+    if (pesVelha && pesVelha.dataset.sig === sigPes) {   // a coluna de fotos do cliente fica a mesma (refazer as miniaturas, com as fotos em tamanho original, travava PC fraco a cada clique)
+      $('#edit .edit-pes').replaceWith(pesVelha);
+      pesVelha.querySelectorAll('[data-pick]').forEach(b => b.classList.toggle('at', +b.dataset.pick === ed.fotoId));
+    } else { const n = $('#edit .edit-pes'); if (n) n.dataset.sig = sigPes; }
     const pes = $('#edit').querySelector('.edit-pes');
     if (pes) { pes.scrollTop = rolagem; if (!rolagem) { const at = pes.querySelector('.pick.at'); if (at) at.scrollIntoView({ block: 'nearest' }); } }
     if (ed.img && !ed.carregando) montarFoto(rolFoto);
@@ -1265,8 +1277,9 @@ const chrome = (() => {
     const ang = $('#edit [data-ang]');
     if (ang) {
       let antesAng = null;
-      ang.oninput = () => { if (!ed.img || ed.carregando) return; antesAng = antesAng || retratoEdicao(); mudarAngulo(+ang.value, false); };
-      ang.onchange = () => { if (antesAng && antesAng.ang !== (ed.ang || 0)) guardarPasso(antesAng); antesAng = null; };
+      let quadroAng = 0;
+      ang.oninput = () => { if (!ed.img || ed.carregando) return; antesAng = antesAng || retratoEdicao(); if (!quadroAng) quadroAng = requestAnimationFrame(() => { quadroAng = 0; if (ed && ed.img) mudarAngulo(+ang.value, false); }); };   // no máximo um desenho por quadro da tela
+      ang.onchange = () => { if (quadroAng) { cancelAnimationFrame(quadroAng); quadroAng = 0; mudarAngulo(+ang.value, false); } if (antesAng && antesAng.ang !== (ed.ang || 0)) guardarPasso(antesAng); antesAng = null; };
       ang.ondblclick = () => acaoEditor('angzero');
     }
     const forca = $('#edit [data-forca]');
