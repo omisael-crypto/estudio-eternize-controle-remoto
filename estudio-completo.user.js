@@ -2,7 +2,7 @@
 // @name         Estúdio Eternize (completo)
 // @namespace    eternize.estudio.completo
 // @icon         https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/icone.png
-// @version      0.17.62
+// @version      0.17.63
 // @description  Mostra as fotos que o cliente enviou no chat da Leona, separa por pessoa e manda para o Estúdio Eternize.
 // @updateURL    https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/estudio-completo.user.js
 // @downloadURL  https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/estudio-completo.user.js
@@ -22,10 +22,10 @@
 // @connect      raw.githubusercontent.com
 // ==/UserScript==
 
-// Estúdio Eternize — controle remoto, versão 0.17.62 (gerado por leona/gerar.py)
+// Estúdio Eternize — controle remoto, versão 0.17.63 (gerado por leona/gerar.py)
 (function () {
 'use strict';
-const VERSAO_SCRIPT = '0.17.62';
+const VERSAO_SCRIPT = '0.17.63';
 // Faz o código da extensão (content.js) rodar no Tampermonkey: cria um "chrome" de mentira com as mesmas funções
 // (guardar dados, falar com o Estúdio deste computador). O código do menu é o MESMO da extensão.
 const chrome = (() => {
@@ -114,7 +114,7 @@ const chrome = (() => {
           try { erro = JSON.parse(new TextDecoder().decode(r.response)).erro || erro; } catch (e) {}
           return { ok: false, erro };
         }
-        return { ok: true, mime: cab(r, 'content-type') || 'application/octet-stream', b64: b64(r.response) };
+        return { ok: true, mime: cab(r, 'content-type') || 'application/octet-stream', buf: r.response };   // sem base64: aqui o painel e este código rodam juntos, então o arquivo vai direto (vídeo de 12 MB em PC fraco estourava a memória no base64)
       }
       if (msg.tipo === 'baixar') {
         if (!/^https:\/\//.test(msg.url || '')) return { ok: false, erro: 'Endereço inválido.' };
@@ -2445,11 +2445,12 @@ const chrome = (() => {
       if (previas[id][ch] !== undefined) return;
       previas[id][ch] = null;
       const alvo = previas[id]['id_' + ch];   // vídeo/prévia que estamos buscando; se o pedido ganhar um NOVO enquanto baixa, esta resposta é descartada
-      try { const r = await chrome.runtime.sendMessage({ tipo: 'arquivo', id, arquivo: tipo, n, ver: tipo === 'previa' ? 1 : 0, vid: tipo === 'video' ? (videoMostrado[id] || '') : '' });   // ver: só mostrar (original, sem esperar o ffmpeg)
+      try { const r = await Promise.race([chrome.runtime.sendMessage({ tipo: 'arquivo', id, arquivo: tipo, n, ver: tipo === 'previa' ? 1 : 0, vid: tipo === 'video' ? (videoMostrado[id] || '') : '' }), new Promise((_, no) => setTimeout(() => no(new Error('O arquivo demorou mais de 4 minutos para chegar.')), 240000))]);   // ver: só mostrar (original, sem esperar o ffmpeg); o limite evita ficar esperando para sempre sem dizer nada
         if (previas[id]['id_' + ch] !== alvo) { delete previas[id][ch]; return; }
-        if (r && r.ok) { const bin = atob(r.b64), by = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) by[i] = bin.charCodeAt(i);
+        if (r && r.ok) { let by; if (r.buf) by = r.buf; else { const bin = atob(r.b64); by = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) by[i] = bin.charCodeAt(i); }
           previas[id][ch] = URL.createObjectURL(new Blob([by], { type: String(r.mime).split(';')[0] })); delete previas[id]['err_' + ch]; }
         else { previas[id][ch] = ''; previas[id]['err_' + ch] = (r && r.erro) || 'O Estúdio não respondeu.'; } } catch (e) { previas[id][ch] = ''; previas[id]['err_' + ch] = String((e && e.message) || e); }
+      if (previas[id][ch] === '' && tipo !== 'original') { try { diario('erro_arquivo', { id, arq: tipo, txt: String(previas[id]['err_' + ch] || '').slice(0, 160) }); } catch (e) {} }   // fica no diário para saber o motivo depois
       if (previas[id][ch] === '') { const n2 = (previas[id]['n_' + ch] = (previas[id]['n_' + ch] || 0) + 1); if (n2 < 40) setTimeout(() => { if (previas[id] && previas[id][ch] === '') delete previas[id][ch]; }, 4000); }   // falhou: tenta de novo a cada 4 s (antes ficava "Abrindo…" para sempre)
       ultimaPintura && ultimaPintura();
     };
@@ -2575,10 +2576,11 @@ const chrome = (() => {
           const ve = !d.video ? 'espera' : videoPronto ? 'ok' : d.video.estado === 'erro' ? 'erro' : 'agora';
           $('#v-pill').innerHTML = ve === 'espera' ? '' : `<span class="pill ${ve}">${ve === 'ok' ? 'Pronto' : ve === 'erro' ? 'Erro' : d.video.estado === 'fila' ? 'Na fila' : 'Gerando'}</span>`;
           const uv = previas[id].video;
-          const sigV = videoPronto ? 'vid|' + uv : ve;
+          const errV = videoPronto && !uv ? (previas[id].err_video || '') : '';
+          const sigV = videoPronto ? 'vid|' + uv + '|' + errV : ve;
           if (cv.dataset.sig !== sigV) { cv.dataset.sig = sigV;
             cv.innerHTML = videoPronto && uv ? `<div class="player"><video id="im-video" src="${uv}" muted loop playsinline autoplay></video><button type="button" class="pltela" id="v-tela" title="Tela cheia" aria-label="Tela cheia">${VIC.tela}</button><div class="pbar"><button type="button" id="v-play" title="Pausar ou tocar" aria-label="Pausar ou tocar">${VIC.pause}</button><input type="range" id="v-seek" min="0" max="1000" value="0" step="1" aria-label="Posição do vídeo"><button type="button" id="v-vel" title="Velocidade (1x / 2x)" aria-label="Velocidade">1x</button><button type="button" id="v-som" title="Ligar ou desligar o som" aria-label="Som">${VIC.mudo}</button></div></div>`
-              : videoPronto ? '<div class="espera">Abrindo o vídeo…</div>'
+              : videoPronto ? '<div class="espera">' + (errV ? 'Não consegui abrir o vídeo: ' + esc(errV) + '<br><small>Tentando de novo… (a tentativa ' + (previas[id].n_video || 1) + ')</small>' : 'Abrindo o vídeo…') + '</div>'
               : ve === 'erro' ? '<div class="espera erro">O vídeo deu erro.</div>'
               : ve === 'agora' ? `<div class="espera"><i class="gira"></i><b>${cron('video', d.video.inicio)}</b>Gerando o vídeo…</div>`
               : '<div class="espera">O vídeo começa quando a prévia ficar pronta.</div>';
