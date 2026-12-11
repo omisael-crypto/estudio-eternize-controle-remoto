@@ -2,7 +2,7 @@
 // @name         Estúdio Eternize (completo)
 // @namespace    eternize.estudio.completo
 // @icon         https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/icone.png
-// @version      0.17.68
+// @version      0.17.69
 // @description  Mostra as fotos que o cliente enviou no chat da Leona, separa por pessoa e manda para o Estúdio Eternize.
 // @updateURL    https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/estudio-completo.user.js
 // @downloadURL  https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/estudio-completo.user.js
@@ -22,10 +22,10 @@
 // @connect      raw.githubusercontent.com
 // ==/UserScript==
 
-// Estúdio Eternize — controle remoto, versão 0.17.68 (gerado por leona/gerar.py)
+// Estúdio Eternize — controle remoto, versão 0.17.69 (gerado por leona/gerar.py)
 (function () {
 'use strict';
-const VERSAO_SCRIPT = '0.17.68';
+const VERSAO_SCRIPT = '0.17.69';
 // Faz o código da extensão (content.js) rodar no Tampermonkey: cria um "chrome" de mentira com as mesmas funções
 // (guardar dados, falar com o Estúdio deste computador). O código do menu é o MESMO da extensão.
 const chrome = (() => {
@@ -86,6 +86,10 @@ const chrome = (() => {
       if (msg.tipo === 'gerar') {
         const r = await estudio('/api/leona/pedido', { method: 'POST', body: JSON.stringify(msg.pedido), tempo: 120000 });
         return { ok: r.status === 200 && !!(r.json && r.json.ok), id: r.json && r.json.id, erro: (r.json && r.json.erro) || (r.status !== 200 ? 'O Estúdio respondeu ' + r.status + '.' : '') };
+      }
+      if (msg.tipo === 'cenarios') {   // Reencontro: 1 ou 2 fotos viram 4 imagens separadas (sem Jesus)
+        const r = await estudio('/api/leona/cenarios', { method: 'POST', body: JSON.stringify(msg.pedido), tempo: 120000 });
+        return { ok: r.status === 200 && !!(r.json && r.json.ok), id: r.json && r.json.id, erro: (r.json && r.json.erro) || (r.status !== 200 ? 'O Estúdio respondeu ' + r.status + '. Se for 404, o Estúdio deste computador é antigo: abra o Estúdio novo (porta 8770).' : '') };
       }
       if (msg.tipo === 'video_novo') {
         const r = await estudio('/api/video', { method: 'POST', body: JSON.stringify({ previa_id: msg.previa_id, ajuste: msg.ajuste, forcar: true, colado: msg.colado ? true : undefined, prompt: msg.colado ? msg.colado : undefined, resumo: msg.resumo || undefined }), tempo: 120000 });   // "Colar meu prompt": o texto colado vai exato
@@ -1504,7 +1508,104 @@ const chrome = (() => {
   const painelDe = ch => chatPainel.id === ch && (!chatAtual().id || chatAtual().id === ch);
   const foraDaTela = (ch, texto) => toast('Chat #' + ch + ': ' + texto);
   const GUARDADO = 'pedido enviado ao Estúdio. Ele ficou guardado no chat certo.';
+  // ---------- Reencontro: 1 ou 2 fotos viram 4 imagens separadas (sem Jesus); o editor confere e envia as 4 ao cliente ----------
+  const cens = new Map();   // contato -> reencontro em andamento neste contato
+  const chaveCen = () => String(chatPainel.id || chatAtual().id || '');
+  async function gerarCenarios() {
+    if (chatPainel.id && chatAtual().id && chatAtual().id !== chatPainel.id) { msg = '!Você mudou de contato na Leona. Para não misturar as fotos, abra o Estúdio de novo no contato certo (#' + chatPainel.id + ').'; return desenhar(); }
+    if (modoPronta || aniv || emJuntos() || n > 2 || !lista().every(p => p.foto)) return;
+    const ch = chaveCen(); if (!ch) { msg = '!Não achei o contato aberto na Leona.'; return desenhar(); }
+    $('#corpo').querySelectorAll('.go').forEach(b => { b.disabled = true; });
+    $('#msg').className = 'msg'; $('#msg').textContent = 'Enviando ao Estúdio…';
+    let r;
+    try { r = await chrome.runtime.sendMessage({ tipo: 'cenarios', pedido: { origem: 'leona', chat: chatPainel.id ? chatPainel : chatAtual(), pessoas: pessoas.slice(0, n).map((p, i) => ({ n: i + 1, ...origemDe(p) })) } }); } catch (e) { r = { erro: String(e) }; }
+    if (!r || !r.ok) { msg = '!' + ((r && r.erro) || 'Não achei o Estúdio. Abra o aplicativo e confira a porta no ícone da extensão.'); return desenhar(); }
+    const c = { id: r.id, ch, st: null, thumbs: {}, enviados: new Set(), enviando: false, aviso: '', fechado: false, lendo: false, sem: 0, t0: Date.now(), timer: 0 };
+    try { const g = (await chrome.storage.local.get('cenenv_' + r.id))['cenenv_' + r.id]; if (Array.isArray(g)) g.forEach(i => c.enviados.add(i)); } catch (e) {}
+    cens.set(ch, c); msg = ''; vigiarCen(c); desenhar();
+  }
+  function vigiarCen(c) {
+    if (c.timer) return;
+    const passo = async () => {
+      if (c.lendo) return; c.lendo = true;
+      try {
+        let r; try { r = await chrome.runtime.sendMessage({ tipo: 'status', id: c.id }); } catch (e) { r = null; }
+        const d = r && r.dados;
+        if (d && d.cenarios) {
+          c.st = d; c.sem = 0;
+          for (let i = 0; i < (d.itens || []).length; i++) {
+            if (d.itens[i].estado === 'pronto' && !c.thumbs[i]) {
+              try {
+                const a = await chrome.runtime.sendMessage({ tipo: 'arquivo', id: c.id, arquivo: 'cenario', n: i, ver: true });
+                if (a && a.ok) { const by = a.buf ? new Uint8Array(a.buf) : Uint8Array.from(atob(a.b64), x => x.charCodeAt(0)); c.thumbs[i] = URL.createObjectURL(new Blob([by], { type: String(a.mime || 'image/png').split(';')[0] })); }
+              } catch (e) {}
+            }
+          }
+        } else if (++c.sem > 40) c.st = { cenarios: true, estado: 'erro', erro: 'O Estúdio parou de responder. Abra o aplicativo e tente de novo.', itens: [] };
+        const fim = c.st && ['pronto', 'parcial', 'erro'].includes(c.st.estado) && (c.st.itens || []).every((x, i) => x.estado === 'erro' || c.thumbs[i] || c.st.estado === 'erro');
+        if (Date.now() - c.t0 > 25 * 60e3 && !fim) { c.st = Object.assign({}, c.st || {}, { estado: 'erro', erro: 'Passou de 25 minutos. Confira no Estúdio.' }); }
+        if (fim || (c.st && c.st.estado === 'erro' && !(c.st.itens || []).length)) { clearInterval(c.timer); c.timer = 0; }
+        if (!c.fechado && $('#veu').classList.contains('on') && cens.get(chaveCen()) === c && !c.enviando) desenhar();
+      } finally { c.lendo = false; }
+    };
+    c.timer = setInterval(passo, 3000); passo();
+  }
+  async function enviarCen(c, quais) {
+    if (c.enviando) return;
+    c.enviando = true; c.aviso = '';
+    const itens = (c.st && c.st.itens) || [];
+    let ok = 0, falhou = '';
+    ocupado(1);
+    try {
+      for (const i of quais) {
+        if (!itens[i] || itens[i].estado !== 'pronto') continue;
+        c.aviso = 'Enviando a foto ' + (i + 1) + ' de ' + itens.length + '…'; if (cens.get(chaveCen()) === c) desenharCen(c);
+        try {
+          const a = await chrome.runtime.sendMessage({ tipo: 'arquivo', id: c.id, arquivo: 'cenario', n: i });
+          if (!a || !a.ok) throw new Error((a && a.erro) || 'Não consegui buscar a imagem no Estúdio.');
+          const by = a.buf ? new Uint8Array(a.buf) : Uint8Array.from(atob(a.b64), x => x.charCodeAt(0));
+          if (!by.length) throw new Error('A imagem chegou vazia.');
+          const nomeArq = 'reencontro-' + (i + 1) + '.png';
+          await enviarPelaApi(c.ch, new File([by], nomeArq, { type: String(a.mime || 'image/png').split(';')[0] }), 'image');
+          c.enviados.add(i); ok++;
+          try { chrome.storage.local.set({ ['cenenv_' + c.id]: [...c.enviados] }); } catch (e) {}
+        } catch (e) { falhou = 'A foto ' + (i + 1) + ' não foi: ' + (e && e.message || e); break; }
+        await esperar(1200);   // uma de cada vez e na ordem, para chegar certinho no WhatsApp do cliente
+      }
+    } finally { ocupado(-1); c.enviando = false; }
+    c.aviso = falhou ? '!' + falhou + ' As que já foram não repetem; clique de novo para mandar o resto.' : (ok ? 'Pronto: ' + ok + (ok > 1 ? ' fotos enviadas' : ' foto enviada') + ' ao cliente.' : '');
+    if (cens.get(chaveCen()) === c) desenharCen(c);
+  }
+  function desenharCen(c) {
+    pintaTopo(chatPainel.id ? chatPainel : chatAtual());
+    const st = c.st || {}, itens = st.itens || [], pront = itens.filter(x => x.estado === 'pronto').length;
+    const nomeEst = x => x.estado === 'pronto' ? '' : x.estado === 'erro' ? 'Deu erro' : x.estado === 'gerando' ? 'Gerando…' : 'Na fila…';
+    const cards = itens.map((x, i) => `<div class="foto" style="position:relative;min-height:160px;display:flex;align-items:center;justify-content:center;background:#16161a;border-radius:10px;overflow:hidden">
+        ${c.thumbs[i] ? `<img src="${esc(c.thumbs[i])}" style="width:100%;height:100%;object-fit:cover">` : `<span style="color:#aaa;font-size:.85rem;padding:8px;text-align:center">${esc(nomeEst(x) || 'Carregando…')}${x.estado === 'erro' && x.erro ? '<br>' + esc(String(x.erro).slice(0, 90)) : ''}</span>`}
+        <span class="uso">${i + 1} · ${esc(x.nome || '')}${c.enviados.has(i) ? ' · enviada' : ''}</span>
+      </div>`).join('');
+    const quaisFaltam = itens.map((x, i) => i).filter(i => itens[i].estado === 'pronto' && !c.enviados.has(i));
+    const ocupadoCen = !!c.enviando;
+    let topo;
+    if (st.estado === 'erro' && !itens.length) topo = `<div class="aviso">${esc(st.erro || 'Não deu certo.')}</div>`;
+    else if (!itens.length) topo = '<div class="aviso" style="background:#16161a;color:#ececf0">Baixando as fotos e preparando as 4 imagens…</div>';
+    else topo = `<div class="sec-s">${pront} de ${itens.length} prontas${st.estado === 'parcial' ? ' (algumas deram erro)' : pront < itens.length ? ' · aguarde, vai aparecendo' : ''}</div>`;
+    $('#corpo').innerHTML = `<div class="dir" id="dir" style="width:100%;max-width:none">
+      <div class="sec-t"><h5>Reencontro · 4 fotos separadas</h5><button class="troca" id="cenvolta">Voltar</button></div>
+      ${topo}
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:10px 0">${cards || ''}</div>
+      <div class="bgrid">
+        <button class="go" id="cenenv" ${ocupadoCen || !quaisFaltam.length ? 'disabled' : ''}>${ocupadoCen ? 'Enviando…' : quaisFaltam.length === itens.length && itens.length ? 'Enviar as ' + itens.length + ' fotos ao cliente' : quaisFaltam.length ? 'Enviar as ' + quaisFaltam.length + ' que faltam' : 'Todas enviadas'}</button>
+        <button class="go sec" id="cennovo" ${ocupadoCen ? 'disabled' : ''}>Gerar de novo</button>
+      </div>
+      <div class="msg ${c.aviso.startsWith('!') ? 'bad' : ''}" id="msg">${esc(c.aviso.replace(/^!/, ''))}</div>
+    </div>`;
+    $('#cenvolta').onclick = () => { c.fechado = true; desenhar(); };
+    $('#cenenv').onclick = () => enviarCen(c, quaisFaltam);
+    $('#cennovo').onclick = () => { if (c.timer) { clearInterval(c.timer); c.timer = 0; } c.fechado = true; cens.delete(c.ch); desenhar(); };
+  }
   function desenhar() {
+    { const c0 = cens.get(chaveCen()); if (c0 && !c0.fechado) return desenharCen(c0); }
     pintaTopo(chatPainel.id ? chatPainel : chatAtual());
     const usadas = pessoas.map(p => p.foto).filter(Boolean);
     const nOps = contaOps();
@@ -1555,6 +1656,7 @@ const chrome = (() => {
         <div class="bgrid">
           <button class="go" id="gdireto" ${ok ? '' : 'disabled'}>${modoPronta ? (autoEnvio ? 'Gerar só o vídeo e enviar' : 'Gerar só o vídeo') : (aniv ? (autoEnvio ? 'Gerar aniversário e enviar' : 'Gerar aniversário') : (autoEnvio ? 'Gerar homenagem e enviar' : 'Gerar homenagem'))}</button>
           ${modoPronta ? '' : `<button class="go sec" id="gprevia" ${ok ? '' : 'disabled'}>${autoEnvio ? 'Gerar só a prévia e enviar' : 'Gerar só a prévia'}</button>`}
+          ${modoPronta || aniv || emJuntos() || n > 2 ? '' : `<button class="go sec" id="gcen" style="grid-column:1/-1" ${lista().every(p => p.foto) ? '' : 'disabled'} title="Cola ${n === 1 ? 'a foto' : 'as 2 fotos'} e saem 4 imagens separadas (lago, jardim, campo, praia), sem Jesus. Depois é só enviar ao cliente.">Gerar as 4 fotos de reencontro</button>`}
         </div>
         <div class="msg ${msg.startsWith('!') ? 'bad' : ''}" id="msg">${esc(msg.replace(/^!/, ''))}</div>
         ${casoDe() && !modoPronta ? `<button class="maisop" id="meuprompt" aria-expanded="${meuAberto()}" title="Seu texto do vídeo só para você (não muda o padrão dos outros)">${meuAberto() ? IC.fecha : IC.abre} Meu prompt</button>` : ''}
@@ -1609,6 +1711,7 @@ const chrome = (() => {
     // chave ligada: só os botões "... e enviar" (o arquivo vai sozinho ao cliente); desligada: só os botões comuns (você envia à mão)
     $('#gdireto').onclick = () => enviar(true, autoEnvio);
     if ($('#gprevia')) $('#gprevia').onclick = () => enviar(false, autoEnvio);
+    if ($('#gcen')) $('#gcen').onclick = () => gerarCenarios();
     $('#corpo').querySelectorAll('[data-pronta]').forEach(e => e.onclick = () => { const f = ((lembrar() || {}).nossas || []).find(x => x.id === +e.dataset.pronta); if (!f) return; modoPronta = true; prontaSrc = f.src; msg = ''; desenhar(); });
     if ($('#tirapronta')) $('#tirapronta').onclick = () => { modoPronta = false; prontaSrc = ''; promptColado = ''; desenhar(); };
     if ($('#meuprompt')) $('#meuprompt').onclick = abrirMeuPrompt;
