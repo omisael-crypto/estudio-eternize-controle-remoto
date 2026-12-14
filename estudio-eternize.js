@@ -1,7 +1,7 @@
-// Estúdio Eternize — controle remoto, versão 0.17.69 (gerado por leona/gerar.py)
+// Estúdio Eternize — controle remoto, versão 0.17.71 (gerado por leona/gerar.py)
 (function () {
 'use strict';
-const VERSAO_SCRIPT = '0.17.69';
+const VERSAO_SCRIPT = '0.17.71';
 // Faz o código da extensão (content.js) rodar no Tampermonkey: cria um "chrome" de mentira com as mesmas funções
 // (guardar dados, falar com o Estúdio deste computador). O código do menu é o MESMO da extensão.
 const chrome = (() => {
@@ -127,6 +127,8 @@ const chrome = (() => {
       if (msg.tipo === 'leona_config') { const r = await estudio('/api/leona-config'); return { ok: r.status === 200, dados: r.json }; }
       if (msg.tipo === 'alerta_pegar') { const r = await estudio('/api/alerta/pegar'); return { ok: r.status === 200, dados: r.json }; }
       if (msg.tipo === 'alerta_enviado') { const r = await estudio('/api/alerta/enviado', { method: 'POST', body: JSON.stringify({ id: msg.id, ok: !!msg.ok }) }); return { ok: r.status === 200 }; }
+      if (msg.tipo === 'envio_pegar') { const r = await estudio('/api/envio/pegar'); return { ok: r.status === 200, dados: r.json }; }
+      if (msg.tipo === 'envio_feito') { const r = await estudio('/api/envio/feito', { method: 'POST', body: JSON.stringify({ id: msg.id, ok: !!msg.ok, erro: msg.erro || '' }) }); return { ok: r.status === 200 }; }
       if (msg.tipo === 'meu_prompt_get') { const r = await estudio('/api/meu-prompt?caso=' + encodeURIComponent(String(msg.caso || ''))); return ({ ok: r.status === 200, dados: r.json, erro: (r.json && r.json.erro) || '' }); }
       if (msg.tipo === 'meu_prompt_set') { const r = await estudio('/api/meu-prompt', { method: 'POST', body: JSON.stringify({ caso: msg.caso, texto: msg.texto }) }); return ({ ok: r.status === 200, dados: r.json, erro: (r.json && r.json.erro) || '' }); }
       if (msg.tipo === 'avaliar') { const r = await estudio('/api/avaliar', { method: 'POST', body: JSON.stringify({ id: msg.id, resultado: msg.resultado, motivo: msg.motivo || '', nota: msg.nota || '' }) }); return ({ ok: r.status === 200, erro: (r.json && r.json.erro) || '' }); }
@@ -600,7 +602,9 @@ const chrome = (() => {
     .col:nth-child(1)>.pop{grid-column:1}.col:nth-child(2)>.pop{grid-column:2}.col:nth-child(3)>.pop{grid-column:3}
     .jqs-l:empty,.aj:empty{display:none}
     .dh .chv.auto{margin:0 0 0 auto;white-space:nowrap}.dh .chv.auto+.bt{margin-left:0}
-    .pop:not(.comcorr)>.aj,.pop:not(.comcorr)>.cor{display:none}
+    .pop[data-pop="1"]>.cor{display:flex}   /* "Gerar vídeo corrigido" e "Colar meu prompt" sempre à mão no Refazer da coluna 1 */
+    .pop:not(.comcorr)>.aj{display:none}
+    .pop[data-pop="1"]>.aj{display:block}
     .col>.r3{flex-direction:row}.col>.r3>#r-mais{flex:1}
     .abre svg{transition:transform .5s ease}.abre:hover svg{transform:rotate(-90deg)}.abre[aria-expanded="true"] svg{transform:rotate(-360deg)}.abre[aria-expanded="true"]{border-color:#4c8dff;color:#4c8dff}
     .r3{display:flex;flex-direction:column;gap:8px}.r3>.gr{flex:none}.r3>.gr[hidden]{display:none}
@@ -1485,6 +1489,7 @@ const chrome = (() => {
   const foraDaTela = (ch, texto) => toast('Chat #' + ch + ': ' + texto);
   const GUARDADO = 'pedido enviado ao Estúdio. Ele ficou guardado no chat certo.';
   // ---------- Reencontro: 1 ou 2 fotos viram 4 imagens separadas (sem Jesus); o editor confere e envia as 4 ao cliente ----------
+  let cenTipo = 'reencontro';   // seletor do menu de cenas: 'reencontro' (sem Jesus) ou 'jesus'
   const cens = new Map();   // contato -> reencontro em andamento neste contato
   const chaveCen = () => String(chatPainel.id || chatAtual().id || '');
   async function gerarCenarios() {
@@ -1494,7 +1499,7 @@ const chrome = (() => {
     $('#corpo').querySelectorAll('.go').forEach(b => { b.disabled = true; });
     $('#msg').className = 'msg'; $('#msg').textContent = 'Enviando ao Estúdio…';
     let r;
-    try { r = await chrome.runtime.sendMessage({ tipo: 'cenarios', pedido: { origem: 'leona', chat: chatPainel.id ? chatPainel : chatAtual(), pessoas: pessoas.slice(0, n).map((p, i) => ({ n: i + 1, ...origemDe(p) })) } }); } catch (e) { r = { erro: String(e) }; }
+    try { r = await chrome.runtime.sendMessage({ tipo: 'cenarios', pedido: { origem: 'leona', tipo: cenTipo, chat: chatPainel.id ? chatPainel : chatAtual(), pessoas: pessoas.slice(0, n).map((p, i) => ({ n: i + 1, ...origemDe(p) })) } }); } catch (e) { r = { erro: String(e) }; }
     if (!r || !r.ok) { msg = '!' + ((r && r.erro) || 'Não achei o Estúdio. Abra o aplicativo e confira a porta no ícone da extensão.'); return desenhar(); }
     const c = { id: r.id, ch, st: null, thumbs: {}, enviados: new Set(), enviando: false, aviso: '', fechado: false, lendo: false, sem: 0, t0: Date.now(), timer: 0 };
     try { const g = (await chrome.storage.local.get('cenenv_' + r.id))['cenenv_' + r.id]; if (Array.isArray(g)) g.forEach(i => c.enviados.add(i)); } catch (e) {}
@@ -1567,7 +1572,7 @@ const chrome = (() => {
     else if (!itens.length) topo = '<div class="aviso" style="background:#16161a;color:#ececf0">Baixando as fotos e preparando as 4 imagens…</div>';
     else topo = `<div class="sec-s">${pront} de ${itens.length} prontas${st.estado === 'parcial' ? ' (algumas deram erro)' : pront < itens.length ? ' · aguarde, vai aparecendo' : ''}</div>`;
     $('#corpo').innerHTML = `<div class="dir" id="dir" style="width:100%;max-width:none">
-      <div class="sec-t"><h5>Reencontro · 4 fotos separadas</h5><button class="troca" id="cenvolta">Voltar</button></div>
+      <div class="sec-t"><h5>${(c.st || {}).tipo === 'jesus' ? 'Com Jesus' : 'Reencontro'} · 4 fotos separadas</h5><button class="troca" id="cenvolta">Voltar</button></div>
       ${topo}
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:10px 0">${cards || ''}</div>
       <div class="bgrid">
@@ -1632,7 +1637,7 @@ const chrome = (() => {
         <div class="bgrid">
           <button class="go" id="gdireto" ${ok ? '' : 'disabled'}>${modoPronta ? (autoEnvio ? 'Gerar só o vídeo e enviar' : 'Gerar só o vídeo') : (aniv ? (autoEnvio ? 'Gerar aniversário e enviar' : 'Gerar aniversário') : (autoEnvio ? 'Gerar homenagem e enviar' : 'Gerar homenagem'))}</button>
           ${modoPronta ? '' : `<button class="go sec" id="gprevia" ${ok ? '' : 'disabled'}>${autoEnvio ? 'Gerar só a prévia e enviar' : 'Gerar só a prévia'}</button>`}
-          ${modoPronta || aniv || emJuntos() || n > 2 ? '' : `<button class="go sec" id="gcen" style="grid-column:1/-1" ${lista().every(p => p.foto) ? '' : 'disabled'} title="Cola ${n === 1 ? 'a foto' : 'as 2 fotos'} e saem 4 imagens separadas (lago, jardim, campo, praia), sem Jesus. Depois é só enviar ao cliente.">Gerar as 4 fotos de reencontro</button>`}
+          ${modoPronta || aniv || emJuntos() || n > 2 ? '' : `<div style="grid-column:1/-1;display:flex;gap:6px;align-items:center"><select id="gcentipo" style="flex:0 0 46%" title="Tipo das 4 cenas"><option value="reencontro" ${cenTipo === 'reencontro' ? 'selected' : ''}>${n === 1 ? 'Sem Jesus (a pessoa sozinha)' : 'Reencontro das 2 (sem Jesus)'}</option><option value="jesus" ${cenTipo === 'jesus' ? 'selected' : ''}>Com Jesus</option></select><button class="go sec" id="gcen" style="flex:1" ${lista().every(p => p.foto) ? '' : 'disabled'} title="Cola ${n === 1 ? 'a foto' : 'as 2 fotos'} e saem 4 imagens separadas (lago, jardim, campo, praia). Depois é só enviar ao cliente.">Gerar as 4 cenas</button></div>`}
         </div>
         <div class="msg ${msg.startsWith('!') ? 'bad' : ''}" id="msg">${esc(msg.replace(/^!/, ''))}</div>
         ${casoDe() && !modoPronta ? `<button class="maisop" id="meuprompt" aria-expanded="${meuAberto()}" title="Seu texto do vídeo só para você (não muda o padrão dos outros)">${meuAberto() ? IC.fecha : IC.abre} Meu prompt</button>` : ''}
@@ -1687,6 +1692,7 @@ const chrome = (() => {
     // chave ligada: só os botões "... e enviar" (o arquivo vai sozinho ao cliente); desligada: só os botões comuns (você envia à mão)
     $('#gdireto').onclick = () => enviar(true, autoEnvio);
     if ($('#gprevia')) $('#gprevia').onclick = () => enviar(false, autoEnvio);
+    if ($('#gcentipo')) $('#gcentipo').onchange = e => { cenTipo = e.target.value === 'jesus' ? 'jesus' : 'reencontro'; };
     if ($('#gcen')) $('#gcen').onclick = () => gerarCenarios();
     $('#corpo').querySelectorAll('[data-pronta]').forEach(e => e.onclick = () => { const f = ((lembrar() || {}).nossas || []).find(x => x.id === +e.dataset.pronta); if (!f) return; modoPronta = true; prontaSrc = f.src; msg = ''; desenhar(); });
     if ($('#tirapronta')) $('#tirapronta').onclick = () => { modoPronta = false; prontaSrc = ''; promptColado = ''; desenhar(); };
@@ -2160,6 +2166,16 @@ const chrome = (() => {
       body: JSON.stringify({ message: { content: '', message_type: tp, media_url: u.url, caption: '', filename: u.filename || file.name, file_size: u.file_size || file.size, reply_to_message_id: null, is_reply: false } }),
     });
     if (!msg.ok) { let t = ''; try { t = (await msg.text()).slice(0, 160); } catch (e) {} throw new Error('A Leona recusou a mensagem (' + msg.status + '). ' + t); }
+    // Vídeo: manda também o link para baixar no celular (corrige cliente que diz "o vídeo não abriu"). Se falhar, o vídeo já foi enviado: só registra.
+    if (tp === 'video') {
+      try {
+        const link = await fetch(API_LEONA + '/chats/' + encodeURIComponent(chatId) + '/messages', {
+          method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, aut),
+          body: JSON.stringify({ message: { content: 'Baixe seu vídeo no celular: ' + u.url, message_type: 'text', media_url: null, caption: '', reply_to_message_id: null, is_reply: false } }),
+        });
+        if (!link.ok) console.warn('[Estúdio] link do vídeo recusado pela Leona (' + link.status + ')');
+      } catch (e) { console.warn('[Estúdio] link do vídeo não enviado:', e && e.message || e); }
+    }
     return true;
   }
   // ---------- aviso direto ao Misael (WhatsApp pela Leona) ----------
@@ -2186,6 +2202,33 @@ const chrome = (() => {
     } finally { alertaOcupado = false; }
   }
   setTimeout(alertasVerificar, 20000); setInterval(alertasVerificar, 60000);
+  // Botão Enviar do Estúdio: o editor clica em Enviar na prévia ou no vídeo, o servidor guarda o pedido e esta aba (a líder) manda ao chat
+  // de origem pela API, sem abrir o chat. Só envia o pedido que o servidor entregou; nunca refaz sozinha (o servidor marca "falhou" e o editor decide).
+  let envioOcupado = false;
+  async function enviosVerificar() {
+    if (typeof souLider === 'function' && !souLider()) return;   // só a aba líder
+    if (envioOcupado) return; envioOcupado = true;
+    try {
+      const r = await chrome.runtime.sendMessage({ tipo: 'envio_pegar' }).catch(() => null);
+      const e = r && r.dados; if (!e || !e.id || !e.lid || !e.chat) return;
+      let ok = false, erro = '';
+      try {
+        if (e.tipo === 'video') videoMostrado[e.lid] = e.pid;   // o vídeo certo é o do pedido, não o que estiver na tela
+        const file = await pegarArquivo(e.lid, e.tipo);
+        await enviarPelaApi(String(e.chat), file, e.tipo);
+        ok = true;
+      } catch (err) { erro = (err && err.message) || String(err); console.warn('[Estúdio] envio pelo botão não saiu:', erro); }
+      if (ok) {   // mesmo registro do envio pela tela: entregue, e o fluxo da Leona (cobrança depois da prévia, finalização depois do vídeo)
+        const jaTinha = !!(entregasDe.get(e.lid) || {})[e.tipo];
+        jaSubiu(e.lid, e.tipo);
+        chrome.runtime.sendMessage({ tipo: 'entregue', id: e.lid, arquivo: e.tipo });
+        try { if (e.tipo !== 'video') await dispararFluxoPrevia(e.lid, String(e.chat)); else if (!jaTinha) await dispararFluxoFinal(e.lid, String(e.chat)); }
+        catch (err) { console.warn('[Estúdio] fluxo depois do envio:', err); }
+      }
+      chrome.runtime.sendMessage({ tipo: 'envio_feito', id: e.id, ok, erro });
+    } finally { envioOcupado = false; }
+  }
+  setTimeout(enviosVerificar, 8000); setInterval(enviosVerificar, 10000);
   // Depois de ENVIAR O VÍDEO ao cliente: dispara na Leona o fluxo de finalização (o mesmo de "Disparar fluxo" no chat). O id do fluxo vem do servidor
   // (config fluxo_leona_final); sem id, não faz nada. Uma vez só por pedido (um "Enviar de novo" do vídeo não dispara outra vez).
   // Plano B (e prova visual): clica no botão "Disparar fluxo" do chat aberto e no fluxo pelo NOME, igual ao editor faria. Só vale com o chat aberto.
@@ -2389,7 +2432,7 @@ const chrome = (() => {
         <div class="mops-corpo ${uma ? 'so' : muitas ? 'muitas' : 'n' + n}">
           <div class="mops-gente" style="grid-template-columns:repeat(${uma ? 1 : cols},minmax(0,1fr))">${gente}</div>
           <div class="mops-acoes">${marcas}
-            <div class="mops-gerar"><button class="gr" data-m="direto" ${livre}>${autoEnvio ? 'Gerar homenagem e enviar' : 'Gerar homenagem'}</button><button class="gr sec" data-m="previa" ${livre}>${autoEnvio ? 'Só a prévia e enviar' : 'Só a prévia'}</button></div>
+            <div class="mops-gerar"><button class="gr" data-m="direto" ${livre}>${autoEnvio ? 'Gerar homenagem e enviar' : 'Gerar homenagem'}</button>${o.pronta ? '' : `<button class="gr sec" data-m="previa" ${livre}>${autoEnvio ? 'Só a prévia e enviar' : 'Só a prévia'}</button>`}</div>
             <div class="mops-video"><label for="mop-aj">Só o vídeo, com a mesma prévia</label><textarea id="mop-aj" maxlength="300" placeholder="O que deu errado? Ex.: a pessoa do meio não deve subir a escada">${esc(corr)}</textarea>
               <div class="mops-dois"><button class="gr sec" data-m="corrige">Gerar vídeo corrigido</button><button class="gr sec" data-m="cola">Colar meu prompt</button></div></div>
             <div class="stt ${aviso || !c ? 'bad' : ''}">${esc(aviso || (c ? '' : 'Marque pelo menos uma pessoa que faleceu.'))}</div>
@@ -2661,7 +2704,7 @@ const chrome = (() => {
         if ($('#d-nome').textContent !== nome) $('#d-nome').textContent = nome;
         const sub = [legenda(d.caso, d.juntos), d.previa && d.previa.criado ? d.previa.criado.slice(0, 11) : ''].filter(Boolean).join(' · ') || ('Chat #' + chatId);
         if ($('#d-sub').textContent !== sub) $('#d-sub').textContent = sub;
-        $('#r-mais').hidden = !!(d.previa && d.previa.id === 'pronta');   // prévia já enviada: não há fotos para refazer
+        $('#r-mais').hidden = false;   // sempre visível (também em prévia já enviada: lá a janela serve para corrigir o vídeo / colar prompt; "Só a prévia" some)
         // 1 · original
         const fotos = []; for (let k = 0; k < (d.fotos || 0); k++) fotos.push(previas[id]['orig' + k]);
         const sigO = fotos.join('|');
