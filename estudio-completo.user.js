@@ -2,7 +2,7 @@
 // @name         Estúdio Eternize (completo)
 // @namespace    eternize.estudio.completo
 // @icon         https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/icone.png
-// @version      0.17.71
+// @version      0.17.72
 // @description  Mostra as fotos que o cliente enviou no chat da Leona, separa por pessoa e manda para o Estúdio Eternize.
 // @updateURL    https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/estudio-completo.user.js
 // @downloadURL  https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/estudio-completo.user.js
@@ -22,10 +22,10 @@
 // @connect      raw.githubusercontent.com
 // ==/UserScript==
 
-// Estúdio Eternize — controle remoto, versão 0.17.71 (gerado por leona/gerar.py)
+// Estúdio Eternize — controle remoto, versão 0.17.72 (gerado por leona/gerar.py)
 (function () {
 'use strict';
-const VERSAO_SCRIPT = '0.17.71';
+const VERSAO_SCRIPT = '0.17.72';
 // Faz o código da extensão (content.js) rodar no Tampermonkey: cria um "chrome" de mentira com as mesmas funções
 // (guardar dados, falar com o Estúdio deste computador). O código do menu é o MESMO da extensão.
 const chrome = (() => {
@@ -336,7 +336,15 @@ const chrome = (() => {
       const antes = el.previousElementSibling || (el.parentElement && el.parentElement.firstElementChild);
       nome = ((antes && antes !== el ? antes.textContent : '') || '').trim();
     }
-    return { id, nome };
+    // telefone: o rótulo "TELEFONE" do painel "Informações do cliente" vem com o número logo ao lado (0.17.73)
+    let telefone = '';
+    const rotulo = [...document.querySelectorAll('*')].find(e => e.children.length === 0 && /^telefone$/i.test((e.textContent || '').trim()));
+    if (rotulo) {
+      const bloco = rotulo.closest('div') && rotulo.closest('div').parentElement ? rotulo.closest('div').parentElement : rotulo.parentElement;
+      const achado = ((bloco && bloco.textContent) || '').match(/\+?\d[\d\s().-]{9,}\d/);
+      telefone = achado ? achado[0].replace(/\D/g, '') : '';
+    }
+    return { id, nome, telefone };
   }
 
   // Fotos que o CLIENTE mandou: imagens das mensagens recebidas (balão à esquerda, "justify-start"),
@@ -1661,7 +1669,7 @@ const chrome = (() => {
         <div class="bgrid">
           <button class="go" id="gdireto" ${ok ? '' : 'disabled'}>${modoPronta ? (autoEnvio ? 'Gerar só o vídeo e enviar' : 'Gerar só o vídeo') : (aniv ? (autoEnvio ? 'Gerar aniversário e enviar' : 'Gerar aniversário') : (autoEnvio ? 'Gerar homenagem e enviar' : 'Gerar homenagem'))}</button>
           ${modoPronta ? '' : `<button class="go sec" id="gprevia" ${ok ? '' : 'disabled'}>${autoEnvio ? 'Gerar só a prévia e enviar' : 'Gerar só a prévia'}</button>`}
-          ${modoPronta || aniv || emJuntos() || n > 2 ? '' : `<div style="grid-column:1/-1;display:flex;gap:6px;align-items:center"><select id="gcentipo" style="flex:0 0 46%" title="Tipo das 4 cenas"><option value="reencontro" ${cenTipo === 'reencontro' ? 'selected' : ''}>${n === 1 ? 'Sem Jesus (a pessoa sozinha)' : 'Reencontro das 2 (sem Jesus)'}</option><option value="jesus" ${cenTipo === 'jesus' ? 'selected' : ''}>Com Jesus</option></select><button class="go sec" id="gcen" style="flex:1" ${lista().every(p => p.foto) ? '' : 'disabled'} title="Cola ${n === 1 ? 'a foto' : 'as 2 fotos'} e saem 4 imagens separadas (lago, jardim, campo, praia). Depois é só enviar ao cliente.">Gerar as 4 cenas</button></div>`}
+          ${modoPronta || aniv || emJuntos() || n > 2 ? '' : `<div style="grid-column:1/-1;display:flex;gap:6px;align-items:center"><button class="go sec" id="gcen" style="flex:1" ${lista().every(p => p.foto) ? '' : 'disabled'} title="Cola ${n === 1 ? 'a foto' : 'as 2 fotos'} e saem 4 imagens separadas (lago, jardim, campo, praia). Depois é só enviar ao cliente.">Gerar as 4 cenas</button></div>`}
         </div>
         <div class="msg ${msg.startsWith('!') ? 'bad' : ''}" id="msg">${esc(msg.replace(/^!/, ''))}</div>
         ${casoDe() && !modoPronta ? `<button class="maisop" id="meuprompt" aria-expanded="${meuAberto()}" title="Seu texto do vídeo só para você (não muda o padrão dos outros)">${meuAberto() ? IC.fecha : IC.abre} Meu prompt</button>` : ''}
@@ -2193,6 +2201,7 @@ const chrome = (() => {
     // Vídeo: manda também o link para baixar no celular (corrige cliente que diz "o vídeo não abriu"). Se falhar, o vídeo já foi enviado: só registra.
     if (tp === 'video') {
       try {
+        await new Promise(r => setTimeout(r, 20000));   // o vídeo demora para aparecer no chat: espera ele chegar antes do link (0.17.72)
         const link = await fetch(API_LEONA + '/chats/' + encodeURIComponent(chatId) + '/messages', {
           method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, aut),
           body: JSON.stringify({ message: { content: 'Baixe seu vídeo no celular: ' + u.url, message_type: 'text', media_url: null, caption: '', reply_to_message_id: null, is_reply: false } }),
