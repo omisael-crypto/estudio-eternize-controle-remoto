@@ -2,7 +2,7 @@
 // @name         Estúdio Eternize (completo)
 // @namespace    eternize.estudio.completo
 // @icon         https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/icone.png
-// @version      0.17.72
+// @version      0.17.73
 // @description  Mostra as fotos que o cliente enviou no chat da Leona, separa por pessoa e manda para o Estúdio Eternize.
 // @updateURL    https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/estudio-completo.user.js
 // @downloadURL  https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/estudio-completo.user.js
@@ -22,10 +22,10 @@
 // @connect      raw.githubusercontent.com
 // ==/UserScript==
 
-// Estúdio Eternize — controle remoto, versão 0.17.72 (gerado por leona/gerar.py)
+// Estúdio Eternize — controle remoto, versão 0.17.73 (gerado por leona/gerar.py)
 (function () {
 'use strict';
-const VERSAO_SCRIPT = '0.17.72';
+const VERSAO_SCRIPT = '0.17.73';
 // Faz o código da extensão (content.js) rodar no Tampermonkey: cria um "chrome" de mentira com as mesmas funções
 // (guardar dados, falar com o Estúdio deste computador). O código do menu é o MESMO da extensão.
 const chrome = (() => {
@@ -346,6 +346,25 @@ const chrome = (() => {
     }
     return { id, nome, telefone };
   }
+
+  // "Ver contato" do Estúdio abre https://app.leonasolutions.io/chat#estudio-chat=<número>. A Leona não tem endereço por conversa:
+  // quem escolhe é o evento interno "selectChat" (o mesmo dos avisos dela). Repete até o chat aparecer; para se a pessoa mexer na tela.
+  (function verContato() {
+    const nav = performance.getEntriesByType('navigation')[0];
+    const alvo = ((location.hash + ' ' + ((nav && nav.name) || '')).match(/estudio-chat=(\d+)/) || [])[1];
+    if (!alvo) return;
+    try { if (location.hash.includes('estudio-chat=')) history.replaceState(history.state, '', location.pathname + location.search); } catch (e) {}   // recarregar não volta para ele
+    const jan = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;   // no Tampermonkey, a janela da própria Leona
+    let vezes = 0, parou = false;
+    const parar = () => { parou = true; };
+    ['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, parar, { capture: true, once: true }));
+    const tentar = () => {
+      if (parou || chatAtual().id === alvo || ++vezes > 15) return;
+      jan.dispatchEvent(new jan.CustomEvent('selectChat', { detail: jan.JSON.parse('{"chatId":' + alvo + '}') }));
+      setTimeout(tentar, 1500);
+    };
+    setTimeout(tentar, 1000);
+  })();
 
   // Fotos que o CLIENTE mandou: imagens das mensagens recebidas (balão à esquerda, "justify-start"),
   // sem as que a própria Leona enviou (prévia, "Qual destes é...") e sem as miniaturas de resposta citada.
