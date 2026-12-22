@@ -1,7 +1,7 @@
-// Estúdio Eternize — controle remoto, versão 0.17.76 (gerado por leona/gerar.py)
+// Estúdio Eternize — controle remoto, versão 0.17.77 (gerado por leona/gerar.py)
 (function () {
 'use strict';
-const VERSAO_SCRIPT = '0.17.76';
+const VERSAO_SCRIPT = '0.17.77';
 // Faz o código da extensão (content.js) rodar no Tampermonkey: cria um "chrome" de mentira com as mesmas funções
 // (guardar dados, falar com o Estúdio deste computador). O código do menu é o MESMO da extensão.
 const chrome = (() => {
@@ -182,8 +182,54 @@ const chrome = (() => {
       };
       pedirLideranca(document.visibilityState === 'visible');
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !souLider()) pedirLideranca(true); });
-      const batida = () => { if (!souLider()) return; estudio('/api/leona/controle', { method: 'POST', body: JSON.stringify({ versao: typeof VERSAO_SCRIPT !== 'undefined' ? VERSAO_SCRIPT : '' }), tempo: 5000 }).catch(() => {}); };
+      const batida = () => { if (!souLider()) return; estudio('/api/leona/controle', { method: 'POST', body: JSON.stringify({ versao: typeof VERSAO_SCRIPT !== 'undefined' ? VERSAO_SCRIPT : '' }), tempo: 5000 }).then(r => { if (r && r.status === 200) GM_setValue('__bat', Date.now()); }).catch(() => {}); };
   setTimeout(batida, 1500); setInterval(batida, 60000);
+
+  // ---- vigia da conexão (0.17.77): avisa na tela quando o Estúdio some e tenta voltar sozinho ----
+  try {
+    let falhas = 0, caiu = false, aviso = null, rodando = false, temporizador = 0;
+    const janela = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
+    const pintar = (msg, cor, botoes) => {
+      if (!document.body) return;
+      if (!aviso || !aviso.isConnected) {
+        aviso = document.createElement('div'); aviso.id = 'estudio-aviso-conexao';
+        aviso.style.cssText = 'position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:2147483001;max-width:560px;color:#fff;border-radius:10px;padding:10px 14px;font:13px/1.4 system-ui,Segoe UI,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.5);display:flex;gap:10px;align-items:center';
+        aviso.innerHTML = '<span data-t></span><button data-b style="cursor:pointer;border:0;border-radius:8px;padding:6px 10px;font-weight:700">Reconectar</button><button data-r style="cursor:pointer;border:0;border-radius:8px;padding:6px 10px">Recarregar a Leona</button>';
+        aviso.addEventListener('click', e => {
+          const b = e.target.closest('button'); if (!b) return;
+          if (b.hasAttribute('data-b')) { b.textContent = 'Procurando…'; reconectar(true).then(() => { b.textContent = 'Reconectar'; }); }
+          else if (janela.__estudioOcupado > 0) { b.textContent = 'Enviando ao chat… espere'; setTimeout(() => { b.textContent = 'Recarregar a Leona'; }, 3000); }
+          else location.reload();
+        });
+        document.body.appendChild(aviso);
+      }
+      aviso.style.background = cor; aviso.querySelector('[data-t]').textContent = msg;
+      aviso.querySelector('[data-b]').style.display = botoes ? '' : 'none'; aviso.querySelector('[data-r]').style.display = botoes ? '' : 'none';
+    };
+    const tirar = () => { if (aviso) { aviso.remove(); aviso = null; } };
+    async function reconectar(manual) {
+      if (rodando) return; rodando = true;
+      try {
+        portaAchada = { porta: 0, quando: 0 };   // esquece a porta guardada e procura de novo
+        let ok = false;
+        try { const r = await estudio('/api/versao', { tempo: 3000 }); ok = r.status === 200 && !!(r.json && typeof r.json.versao === 'string'); } catch (e) { ok = false; }
+        if (ok) {
+          falhas = 0;
+          if (caiu) { caiu = false; pintar('Estúdio reconectado ✓', '#1d6b3a', false); setTimeout(tirar, 3000); try { batida(); } catch (e) {} }
+          else if (manual) { pintar('Estúdio conectado ✓', '#1d6b3a', false); setTimeout(tirar, 2500); }
+          // a aba que cuida do trabalho de fundo parou de bater (aba congelada pelo Chrome?): esta aba, que está à vista, assume
+          if (document.visibilityState === 'visible' && Date.now() - (Number(GM_getValue('__bat', 0)) || 0) > 150000) { try { pedirLideranca(true); setTimeout(batida, 800); } catch (e) {} }
+        } else {
+          falhas++;
+          if (falhas >= 2 || manual) { caiu = true; pintar(manual ? 'Ainda não achei o Estúdio. Abra o aplicativo do Estúdio no computador; eu continuo tentando.' : 'Estúdio desconectado. Abra o aplicativo do Estúdio; estou tentando reconectar sozinho.', '#7a1d1d', true); }
+        }
+      } finally { rodando = false; }
+    }
+    const ciclo = () => { clearTimeout(temporizador); if (document.visibilityState === 'visible') reconectar(false).catch(() => {}); temporizador = setTimeout(ciclo, caiu ? 5000 : 20000); };
+    setTimeout(ciclo, 6000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { clearTimeout(temporizador); temporizador = setTimeout(ciclo, 500); } });
+    try { GM_registerMenuCommand('Reconectar com o Estúdio agora', () => { reconectar(true).catch(() => {}); }); } catch (e) {}
+  } catch (e) {}
 
   // ---- atualização: confere o GitHub a cada 5 min (e ao voltar para a aba) e AVISA na tela quando há versão nova pronta ----
   // (o carregador só recarrega a Leona sozinho com o painel fechado e o editor parado; com o painel aberto, este aviso tem o botão "Atualizar agora")
@@ -1287,8 +1333,8 @@ const chrome = (() => {
     const rw = rot % 2 ? sh : sw, rh = rot % 2 ? sw : sh;
     const k = Math.min(1, maxSide / Math.max(rw, rh));
     const cv = document.createElement('canvas');
-    cv.width = Math.max(1, Math.round(rw * k)); cv.height = Math.max(1, Math.round(rh * k));
-    const c = cv.getContext('2d');
+    cv.width = Math.max(1, Math.round(rw * k) || 1); cv.height = Math.max(1, Math.round(rh * k) || 1);
+    const c = cv.getContext('2d', { willReadFrequently: true });   // 0.17.77: desenho na memória comum (não na placa de vídeo): com várias abas a placa enchia e a tela ficava branca
     c.imageSmoothingQuality = 'high';
     c.translate(cv.width / 2, cv.height / 2);
     if (e.flip) c.scale(-1, 1);          // espelhar: sempre de um lado para o outro, como se vê na tela
@@ -1375,7 +1421,7 @@ const chrome = (() => {
     const rot = ((e.rot % 4) + 4) % 4, rw = rot % 2 ? img.naturalHeight : img.naturalWidth, rh = rot % 2 ? img.naturalWidth : img.naturalHeight;
     const c = e.crop || { x: 0, y: 0, w: 1, h: 1 };
     const k = Math.min(1, maxSide / Math.max(1, c.w * rw), maxSide / Math.max(1, c.h * rh));
-    const base = renderBase(img, e, Math.min(6000, Math.ceil(Math.max(rw, rh) * k) + 2));
+    const base = renderBase(img, e, Math.min(4096, Math.ceil(Math.max(rw, rh) * k) + 2) || 1800);   // 0.17.77: até 4096 px (era 6000: 144 MB de foto por recorte)
     borrar(base, e.tracos, e.forca);
     return base;
   }
@@ -1386,8 +1432,8 @@ const chrome = (() => {
     const sw = Math.max(1, Math.round(c.w * base.width)), sh = Math.max(1, Math.round(c.h * base.height));
     const k = Math.min(1, maxSide / Math.max(sw, sh));
     const cv = document.createElement('canvas');
-    cv.width = Math.max(1, Math.round(sw * k)); cv.height = Math.max(1, Math.round(sh * k));
-    const x = cv.getContext('2d');
+    cv.width = Math.max(1, Math.round(sw * k) || 1); cv.height = Math.max(1, Math.round(sh * k) || 1);
+    const x = cv.getContext('2d', { willReadFrequently: true });
     x.imageSmoothingQuality = 'high';
     x.drawImage(base, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
     return cv;
@@ -1397,9 +1443,17 @@ const chrome = (() => {
   async function aplicarEstado(i, img, estado) {
     const p = pessoas[i];
     const base = baseFinal(img, estado, 1800);   // uma vez só: a foto grande e a miniatura saem da mesma
-    const fim = renderFinal(img, estado, 1800, base);
-    const blob = await new Promise(r => fim.toBlob(r, 'image/jpeg', 0.92));
-    p.editada = { b64: await blobParaB64(blob), thumb: renderFinal(img, estado, 480, base).toDataURL('image/jpeg', 0.85) };
+    let fim = null, mini = null;
+    try {
+      fim = renderFinal(img, estado, 1800, base);
+      const blob = await new Promise(r => fim.toBlob(r, 'image/jpeg', 0.92));
+      if (!blob) throw new Error('Não consegui salvar o recorte. Tente de novo.');
+      const b64 = await blobParaB64(blob);
+      mini = renderFinal(img, estado, 480, base);
+      p.editada = { b64, thumb: mini.toDataURL('image/jpeg', 0.85) };
+    } finally {   // 0.17.77: solta a memória das telas grandes na hora (sem isso o navegador segurava ~100 MB por recorte)
+      for (const cv of [base, fim, mini]) if (cv) { cv.width = 0; cv.height = 0; }
+    }
     p.edit = { rot: ((estado.rot % 4) + 4) % 4, flip: estado.flip, ang: estado.ang || 0, crop: estado.crop ? { ...estado.crop } : null, tracos: (estado.tracos || []).slice(), forca: estado.forca || 3, borrada: temBorrao(estado.tracos || [], alturaDe({ img, rot: estado.rot })) };
   }
 
