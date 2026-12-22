@@ -1,7 +1,7 @@
-// Estúdio Eternize — controle remoto, versão 0.17.77 (gerado por leona/gerar.py)
+// Estúdio Eternize — controle remoto, versão 0.17.78 (gerado por leona/gerar.py)
 (function () {
 'use strict';
-const VERSAO_SCRIPT = '0.17.77';
+const VERSAO_SCRIPT = '0.17.78';
 // Faz o código da extensão (content.js) rodar no Tampermonkey: cria um "chrome" de mentira com as mesmas funções
 // (guardar dados, falar com o Estúdio deste computador). O código do menu é o MESMO da extensão.
 const chrome = (() => {
@@ -415,6 +415,8 @@ const chrome = (() => {
   const donoMsg = new Map();   // id da mensagem -> chat de onde ela veio
   let chatVisto = '', chatDesde = 0, idsUltimos = new Set();
   const ESTAVEL_MS = 1500;     // depois de trocar de contato, espera a Leona terminar de redesenhar antes de anotar fotos
+  const dicas = new Map();   // src -> { txt: a mensagem fala de pagamento, w, h } (para achar o comprovante)
+  const REG_COMP = /comprovante|\bpix\b|pagamento|paguei|pago\b|recibo|transfer[eê]ncia/i;
   function lerNaTela(ch, ids) {
     const vistos = new Set(), lista = [];
     document.querySelectorAll('[data-message-id]').forEach(msg => {
@@ -429,6 +431,7 @@ const chrome = (() => {
         if (lado < 60) return;                                // ícones
         if (vistos.has(src)) return;
         vistos.add(src); lista.push(src);
+        try { dicas.set(src, { txt: REG_COMP.test(msg.innerText || ''), w: img.naturalWidth || 0, h: img.naturalHeight || 0 }); } catch (e) {}
       });
     });
     return lista;
@@ -452,8 +455,36 @@ const chrome = (() => {
       if (Math.max(img.naturalWidth || 0, img.getBoundingClientRect().width || 0) < 120) return;
       m.nossas.push({ id: m.nossas.length + 1, src });
     });
+    m.videos = m.videos || [];   // vídeos (homenagens) que a nossa equipe já mandou neste chat
+    document.querySelectorAll('[data-message-id].justify-end video').forEach(v => {
+      if (v.closest('#estudio-leona-raiz')) return;
+      const src = v.currentSrc || v.src || (v.querySelector('source') || {}).src || '';
+      if (!/^https:/.test(src) || m.videos.some(x => x.src === src)) return;
+      m.videos.push({ id: m.videos.length + 1, src, poster: v.poster || '' });
+    });
     return m;
   }
+  // categoria da foto: o editor pode corrigir (guardado no navegador); sem correção, vale a dica (texto de pagamento ou imagem bem comprida, de captura de tela)
+  const CAT_CH = 'estudio_cat_v1';
+  const catGuardada = () => { try { return JSON.parse(janelaPagina.localStorage.getItem(CAT_CH) || '{}') || {}; } catch (e) { return {}; } };
+  function ehComp(f) {
+    if (f.externa) return false;
+    const g = catGuardada()[f.src]; if (g) return g === 'c';
+    const d = dicas.get(f.src); if (!d) return false;
+    return !!(d.txt || (d.w >= 300 && d.h / d.w >= 1.95));
+  }
+  function moverCat(f) {
+    const g = catGuardada(), novo = ehComp(f) ? 'f' : 'c'; g[f.src] = novo;
+    const ks = Object.keys(g); if (ks.length > 400) delete g[ks[0]];
+    try { janelaPagina.localStorage.setItem(CAT_CH, JSON.stringify(g)); } catch (e) {}
+  }
+  const MOVER = (comp) => '<button type="button" class="mover" data-mover title="' + (comp ? 'Não é comprovante: mover para Fotos do cliente' : 'É comprovante: mover para Comprovante') + '">' + (comp ? '↩' : '$') + '</button>';
+  const htmlFoto = (f, usoFn) => `<div class="foto" data-f="${f.id}"><img src="${esc(f.src)}">${f.externa ? '<span class="fora">de fora</span>' : ''}${usoFn(f.id)}${f.externa ? '' : MOVER(ehComp(f))}${AMPLIAR}</div>`;
+  const htmlCats = usoFn => {
+    const cs = fotosSel.filter(ehComp), fs = fotosSel.filter(f => !ehComp(f));
+    return { comp: cs.length ? `<div class="sec-t"><h5>Comprovante <span id="ncomp">(${cs.length})</span></h5></div><div class="fotos fcomp">${cs.map(f => htmlFoto(f, usoFn)).join('')}</div>` : '',
+      fotos: fs.map(f => htmlFoto(f, usoFn)).join('') || '<div class="vazio">Nenhuma foto do cliente achada neste chat.</div>', nf: fs.length };
+  };
   // foto de fora (colada, arrastada ou escolhida no computador): entra na lista deste contato, com número negativo para não bater com as do chat
   const externas = new Map();   // chat -> [{ id, src: 'data:image/jpeg;…', externa: true }]
   function guardarExterna(ch, src) {
@@ -546,6 +577,8 @@ const chrome = (() => {
     .acs button{width:28px;height:28px;border-radius:8px;border:1px solid #2a2c35;background:#191a20;color:#c9cdda;cursor:pointer;line-height:1;font-size:14px}
     .acs button:hover{border-color:#4c8dff;color:#fff}
     .acs button:hover .sobe{animation:sobe .7s ease infinite}@keyframes sobe{50%{transform:translateY(-3px)}}
+    .foto .mover{position:absolute;right:4px;top:4px;width:24px;height:24px;padding:0;border:1px solid rgba(255,255,255,.28);border-radius:8px;background:rgba(0,0,0,.65);color:#fff;font-size:13px;font-weight:700;cursor:pointer}.foto .mover:hover{background:#4c8dff;border-color:#4c8dff}
+    .foto.vid{aspect-ratio:auto;cursor:default}.foto.vid video{width:100%;display:block;max-height:220px}.fcomp .foto{border-color:#e0a030}
     .foto .fora{position:absolute;left:4px;top:4px;background:rgba(0,0,0,.7);color:#fff;font-size:10px;font-weight:700;padding:1px 6px;border-radius:6px}
     .etq{position:absolute;left:12px;top:30px;background:#4c8dff;color:#fff;border-radius:6px;font-size:10px;font-weight:700;padding:1px 6px}
     .ocupado{color:#8b90a0;font-size:12px;padding:6px 0;text-align:center}
@@ -1840,7 +1873,7 @@ const chrome = (() => {
     const usadas = pessoas.map(p => p.foto).filter(Boolean);
     const nOps = contaOps();
     const prob = modoPronta ? (casoDe() ? '' : 'Marque pelo menos uma pessoa que faleceu.') : problema(), ok = modoPronta ? (okPronta() && !prob) : (casoDe() && lista().every(p => p.foto) && !prob);
-    const nossasSel = (lembrar() || {}).nossas || [];
+    const nossasSel = (lembrar() || {}).nossas || [], videosSel = (lembrar() || {}).videos || [], cats = htmlCats(uso);
 
     const cartoes = lista().map((p, i) => {
       const f = p.foto && fotosSel.find(x => x.id === p.foto);
@@ -1865,9 +1898,10 @@ const chrome = (() => {
     const rolEsq = ($('#corpo .esq') || {}).scrollTop || 0, rolDir = ($('#corpo .dir') || {}).scrollTop || 0;   // redesenhar não pode levar as duas colunas de volta ao topo
     const focoMeu = mp && mp.el.contains(sombra.activeElement) ? sombra.activeElement : null;
     $('#corpo').innerHTML = `
-      <div class="esq"><div class="sec-t"><h5>Fotos do cliente <span id="nfotos">(${fotosSel.length})</span></h5><button class="troca ${buscando ? 'buscando' : ''}" id="antigas">${rotuloBusca()}</button></div>
+      <div class="esq" id="esq-cats">${cats.comp}<div class="sec-t"><h5>Fotos do cliente <span id="nfotos">(${cats.nf})</span></h5><button class="troca ${buscando ? 'buscando' : ''}" id="antigas">${rotuloBusca()}</button></div>
         <div class="sec-s">Clique numa foto para colocar na pessoa marcada.</div>
-        <div class="fotos">${fotosSel.map(f => `<div class="foto" data-f="${f.id}"><img src="${esc(f.src)}">${f.externa ? '<span class="fora">de fora</span>' : ''}${uso(f.id)}${AMPLIAR}</div>`).join('') || '<div class="vazio">Nenhuma foto achada neste chat.</div>'}</div>
+        <div class="fotos fcli">${cats.fotos}</div>
+        ${videosSel.length ? `<div class="sec-t seg2"><h5>Homenagens (vídeos) já enviadas (${videosSel.length})</h5></div><div class="fotos fvid">${videosSel.map(v => `<div class="foto vid"><video src="${esc(v.src)}" ${v.poster ? 'poster="' + esc(v.poster) + '"' : ''} controls preload="none" playsinline></video></div>`).join('')}</div>` : ''}
         ${nossasSel.length ? `<div class="sec-t seg2"><h5>Prévias já enviadas (${nossasSel.length})</h5></div><div class="sec-s">Clique numa prévia para gerar só o vídeo dela.</div><div class="fotos">${nossasSel.map(f => `<div class="foto" data-pronta="${f.id}" style="${modoPronta && prontaSrc === f.src ? 'outline:2px solid #4c8dff' : ''}"><img src="${esc(f.src)}">${modoPronta && prontaSrc === f.src ? '<span class="uso">escolhida</span>' : ''}${AMPLIAR}</div>`).join('')}</div>` : ''}</div>
       <div class="dir" id="dir">
         ${modoPronta ? `<div class="avpr"><div class="l1"><span>Usando uma prévia já enviada</span><button class="troca" id="tirapronta">Cancelar</button></div><div class="l2">${prontaSrc ? 'Só o vídeo será gerado (sem gastar prévia).' : 'Escolha a prévia na coluna ao lado.'}</div></div>
@@ -1950,6 +1984,11 @@ const chrome = (() => {
   }
 
   function ligarFotos() {
+    $('#corpo').querySelectorAll('[data-mover]').forEach(b => b.onclick = ev => {   // muda a foto entre Comprovante e Fotos do cliente
+      ev.stopPropagation(); ev.preventDefault();
+      const f = fotosSel.find(x => x.id === +b.closest('[data-f]').dataset.f); if (!f) return;
+      moverCat(f); desenhar();
+    });
     $('#corpo').querySelectorAll('[data-f]').forEach(e => e.onclick = () => {   // a foto vai para a pessoa marcada; o marcador pula para a próxima sem foto
       pessoas[ativa].foto = +e.dataset.f; pessoas[ativa].edit = null; pessoas[ativa].editada = null;   // outra foto: a edição da anterior não vale
       const prox = pessoas.findIndex(p => !p.foto);
@@ -1959,10 +1998,14 @@ const chrome = (() => {
   }
   const usoFoto = id => { const u = pessoas.map((q, j) => q.foto === id ? 'P' + (j + 1) : '').filter(Boolean); return u.length ? `<span class="uso">${u.join(' + ')}</span>` : ''; };
   function atualizarFotos() {   // põe as fotos novas na lista sem mexer no resto do menu (quem está montando a homenagem não é atrapalhado)
-    const el = $('.fotos'), h = $('.esq h5'); if (!el || !h) return;
+    const el = $('.fotos.fcli'), h = $('.esq h5'); if (!el || !h) return;
     fotosSel = lerFotos();
-    el.innerHTML = fotosSel.map(f => `<div class="foto" data-f="${f.id}"><img src="${esc(f.src)}">${f.externa ? '<span class="fora">de fora</span>' : ''}${usoFoto(f.id)}${AMPLIAR}</div>`).join('') || '<div class="vazio">Nenhuma foto achada neste chat.</div>';
-    const nf = $('#nfotos'); if (nf) nf.textContent = '(' + fotosSel.length + ')';
+    const c = htmlCats(usoFoto), antes = $('#esq-cats .fcomp');
+    if (!!antes !== !!c.comp) { desenhar(); return; }   // apareceu ou sumiu a seção do comprovante: redesenha o painel
+    el.innerHTML = c.fotos;
+    if (antes) antes.innerHTML = c.comp.replace(/^[\s\S]*?<div class="fotos fcomp">/, '').replace(/<\/div>$/, '');
+    const nf = $('#nfotos'); if (nf) nf.textContent = '(' + c.nf + ')';
+    const nc = $('#ncomp'); if (nc) nc.textContent = '(' + fotosSel.filter(ehComp).length + ')';
     ligarFotos();
   }
   let notaBusca = '';
