@@ -2,7 +2,7 @@
 // @name         Estúdio Eternize (completo)
 // @namespace    eternize.estudio.completo
 // @icon         https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/icone.png
-// @version      0.17.75
+// @version      0.17.76
 // @description  Mostra as fotos que o cliente enviou no chat da Leona, separa por pessoa e manda para o Estúdio Eternize.
 // @updateURL    https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/estudio-completo.user.js
 // @downloadURL  https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/estudio-completo.user.js
@@ -22,10 +22,10 @@
 // @connect      raw.githubusercontent.com
 // ==/UserScript==
 
-// Estúdio Eternize — controle remoto, versão 0.17.75 (gerado por leona/gerar.py)
+// Estúdio Eternize — controle remoto, versão 0.17.76 (gerado por leona/gerar.py)
 (function () {
 'use strict';
-const VERSAO_SCRIPT = '0.17.75';
+const VERSAO_SCRIPT = '0.17.76';
 // Faz o código da extensão (content.js) rodar no Tampermonkey: cria um "chrome" de mentira com as mesmas funções
 // (guardar dados, falar com o Estúdio deste computador). O código do menu é o MESMO da extensão.
 const chrome = (() => {
@@ -997,7 +997,7 @@ const chrome = (() => {
   btnPix.id = 'estudio-pix-btn';
   btnPix.className = btn.className;
   btnPix.style.cssText = 'gap:6px;padding-left:10px;padding-right:10px;font:600 12px system-ui,Segoe UI,sans-serif;white-space:nowrap';
-  btnPix.title = 'Cobrar este cliente pelo ASAAS: QR Code do PIX ou link de cartão';
+  btnPix.title = 'Cobrar este cliente pelo ASAAS: QR Code do PIX ou link de Pix e cartão';
   btnPix.setAttribute('aria-label', 'Estúdio Eternize: cobrar pelo ASAAS');
   btnPix.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 20h2"/></svg><span>ASAAS</span>';
   const menuPix = document.createElement('div');
@@ -1010,12 +1010,12 @@ const chrome = (() => {
   const marcado = ';background:#2f6bff;border-color:#2f6bff';
   function menuPixValores() {
     menuPix.innerHTML = '<div style="margin-bottom:8px;font-weight:600">Como cobrar?</div>'
-      + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid #2c2c34">' + [['pix', 'Pix QR Code'], ['link', 'Link cartão']].map(([f, t]) => '<button type="button" data-forma="' + f + '" aria-pressed="' + (f === formaPix) + '" style="' + estiloPix + (f === formaPix ? marcado : '') + '">' + t + '</button>').join('') + '</div>'
+      + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid #2c2c34">' + [['pix', 'Pix QR Code'], ['link', 'Link Pix/cartão']].map(([f, t]) => '<button type="button" data-forma="' + f + '" aria-pressed="' + (f === formaPix) + '" style="' + estiloPix + (f === formaPix ? marcado : '') + '">' + t + '</button>').join('') + '</div>'
       + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">' + [19.9, 34.9, 50, 64.9].map(v => '<button type="button" data-valor="' + v + '" style="' + estiloPix + '">' + reais(v) + '</button>').join('') + '</div>'
       + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px"><input id="estudio-pix-outro" inputmode="decimal" placeholder="Outro valor" style="' + estiloPix + ';padding:0 10px;cursor:text;text-align:center"><button type="button" data-outro style="' + estiloPix + '">Continuar</button></div>';
   }
   function menuPixConfirma(valor, alvo) {
-    menuPix.innerHTML = '<div style="margin-bottom:10px;line-height:1.35">Cobrar <b>' + reais(valor) + '</b> deste cliente ' + (formaPix === 'link' ? 'por <b>link de cartão</b>? O pagamento não é avisado sozinho: confira no ASAAS.' : 'por <b>Pix</b>?') + '</div>'
+    menuPix.innerHTML = '<div style="margin-bottom:10px;line-height:1.35">Cobrar <b>' + reais(valor) + '</b> deste cliente ' + (formaPix === 'link' ? 'por <b>link de pagamento</b> (Pix ou cartão)? Confira no ASAAS antes de começar a homenagem.' : 'por <b>Pix</b>?') + '</div>'
       + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><button type="button" data-volta style="' + estiloPix + '">Voltar</button><button type="button" data-cobra style="' + estiloPix + ';background:#2f6bff;border-color:#2f6bff">Cobrar</button></div>';
     menuPix.querySelector('[data-cobra]').onclick = () => cobrarPix(valor, alvo);
     menuPix.querySelector('[data-volta]').onclick = menuPixValores;
@@ -1050,7 +1050,7 @@ const chrome = (() => {
       if (!r || !r.ok || !r.dados || !(forma === 'link' ? r.dados.link : r.dados.codigo)) throw new Error((r && r.erro) || 'O Estúdio não respondeu.');
       if (chatAtual().id !== alvo.id) throw new Error('Você trocou de contato antes de enviar. Nada foi enviado.');
       if (forma === 'link') {
-        await enviarTexto(alvo.id, 'Para pagar no cartão, toque no link:\n' + r.dados.link + '\n\nDepois de pagar, me mande o comprovante aqui. 💜');
+        await enviarTexto(alvo.id, 'Para pagar no Pix ou no cartão, toque no link:\n' + r.dados.link + '\n\nDepois de pagar, me mande o comprovante aqui. 💜');
         toast('Link de ' + reais(valor) + ' enviado ao cliente.');
         return;
       }
