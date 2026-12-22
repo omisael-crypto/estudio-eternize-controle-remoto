@@ -2,7 +2,7 @@
 // @name         Estúdio Eternize (completo)
 // @namespace    eternize.estudio.completo
 // @icon         https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/icone.png
-// @version      0.17.73
+// @version      0.17.75
 // @description  Mostra as fotos que o cliente enviou no chat da Leona, separa por pessoa e manda para o Estúdio Eternize.
 // @updateURL    https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/estudio-completo.user.js
 // @downloadURL  https://raw.githubusercontent.com/omisael-crypto/estudio-eternize-controle-remoto/main/estudio-completo.user.js
@@ -22,15 +22,22 @@
 // @connect      raw.githubusercontent.com
 // ==/UserScript==
 
-// Estúdio Eternize — controle remoto, versão 0.17.73 (gerado por leona/gerar.py)
+// Estúdio Eternize — controle remoto, versão 0.17.75 (gerado por leona/gerar.py)
 (function () {
 'use strict';
-const VERSAO_SCRIPT = '0.17.73';
+const VERSAO_SCRIPT = '0.17.75';
 // Faz o código da extensão (content.js) rodar no Tampermonkey: cria um "chrome" de mentira com as mesmas funções
 // (guardar dados, falar com o Estúdio deste computador). O código do menu é o MESMO da extensão.
 const chrome = (() => {
   const PORTAS = [8771, 8770];
   const ouvintes = [];
+  // 0.17.75: Estúdio em OUTRO computador (ex.: VM do Grokbot pelo Tailscale). Menu do Tampermonkey → "Endereço do Estúdio": IP[:porta] e token.
+  // Sem endereço salvo (o normal, PC do editor) tudo continua igual: 127.0.0.1, sem token.
+  const ALVO = () => { const h = String(GM_getValue('host', '') || '').trim().replace(/^https?:\/\//, '').replace(/\/.*$/, ''); return (h && h !== '127.0.0.1' && h !== 'localhost') ? h : ''; };
+  const ALVO_IP = () => ALVO().split(':')[0];
+  const ALVO_PORTA = () => Number(ALVO().split(':')[1]) || 0;
+  const TOKEN = () => String(GM_getValue('token', '') || '').trim();
+  const base = porta => 'http://' + (ALVO() ? ALVO_IP() : '127.0.0.1') + ':' + porta;
   let portaAchada = { porta: 0, quando: 0 };
 
   // ---- guardar dados (no lugar de chrome.storage.local) ----
@@ -56,7 +63,7 @@ const chrome = (() => {
   const pedir = (url, opc = {}) => new Promise((ok, erro) => {
     GM_xmlhttpRequest({
       method: opc.method || 'GET', url, data: opc.body, responseType: opc.binario ? 'arraybuffer' : 'text', timeout: opc.tempo || 60000,
-      headers: Object.assign({ 'X-Estudio': '1' }, opc.range ? { Range: opc.range } : {}, opc.body ? { 'Content-Type': 'application/json' } : {}),
+      headers: Object.assign({ 'X-Estudio': '1' }, (ALVO() && TOKEN() && url.startsWith('http://' + ALVO_IP() + ':')) ? { Authorization: 'Bearer ' + TOKEN() } : {}, opc.range ? { Range: opc.range } : {}, opc.body ? { 'Content-Type': 'application/json' } : {}),
       onload: r => ok(r), onerror: () => erro(new Error('Falha de conexão')), ontimeout: () => erro(new Error('Tempo esgotado')),
     });
   });
@@ -64,9 +71,10 @@ const chrome = (() => {
   const json = r => { try { return JSON.parse(r.responseText); } catch (e) { return null; } };
 
   async function responde(porta) {
-    try { const r = await pedir('http://127.0.0.1:' + porta + '/api/versao', { tempo: 1500 }); const j = json(r); return r.status === 200 && j && typeof j.versao === 'string'; } catch (e) { return false; }
+    try { const r = await pedir(base(porta) + '/api/versao', { tempo: 1500 }); const j = json(r); return r.status === 200 && j && typeof j.versao === 'string'; } catch (e) { return false; }
   }
   async function acharPorta() {
+    if (ALVO()) return ALVO_PORTA() || 8771;   // outro computador: sem procurar porta
     const manual = Number(GM_getValue('porta', 0)) || 0;
     if (manual) return manual;
     if (portaAchada.porta && Date.now() - portaAchada.quando < 15000) return portaAchada.porta;
@@ -76,7 +84,7 @@ const chrome = (() => {
   }
   async function estudio(caminho, opc) {
     const porta = await acharPorta();
-    const r = await pedir('http://127.0.0.1:' + porta + caminho, opc);
+    const r = await pedir(base(porta) + caminho, opc);
     return { status: r.status, json: json(r), porta };
   }
 
@@ -111,7 +119,7 @@ const chrome = (() => {
       if (msg.tipo === 'status') { const r = await estudio('/api/leona/status?id=' + encodeURIComponent(msg.id)); return { ok: r.status === 200, dados: r.json }; }
       if (msg.tipo === 'arquivo') {
         const porta = await acharPorta();
-        const urlArq = 'http://127.0.0.1:' + porta + '/api/leona/arquivo?id=' + encodeURIComponent(msg.id) + '&tipo=' + encodeURIComponent(msg.arquivo) + (msg.n != null ? '&n=' + Number(msg.n) : '') + (msg.ver ? '&ver=1' : '') + (msg.vid && /^v\d+$/.test(msg.vid) ? '&vid=' + msg.vid : '');
+        const urlArq = base(porta) + '/api/leona/arquivo?id=' + encodeURIComponent(msg.id) + '&tipo=' + encodeURIComponent(msg.arquivo) + (msg.n != null ? '&n=' + Number(msg.n) : '') + (msg.ver ? '&ver=1' : '') + (msg.vid && /^v\d+$/.test(msg.vid) ? '&vid=' + msg.vid : '');
         // vídeo grande (12 MB): em PC ocupado a conexão caía no meio ("Falha de conexão"). Busca em pedaços de 1 MB (o Estúdio aceita Range) e repete só o pedaço que falhou.
         let r;
         if (msg.arquivo === 'video') {
@@ -130,7 +138,7 @@ const chrome = (() => {
           const all = new Uint8Array(total); let o = 0; for (const b of partes) { all.set(b, o); o += b.length; }
           return { ok: true, mime: mime || 'video/mp4', buf: all.buffer };
         }
-        r = await pedir('http://127.0.0.1:' + porta + '/api/leona/arquivo?id=' + encodeURIComponent(msg.id) + '&tipo=' + encodeURIComponent(msg.arquivo) + (msg.n != null ? '&n=' + Number(msg.n) : '') + (msg.ver ? '&ver=1' : '') + (msg.vid && /^v\d+$/.test(msg.vid) ? '&vid=' + msg.vid : ''), { binario: true, tempo: 180000 });
+        r = await pedir(base(porta) + '/api/leona/arquivo?id=' + encodeURIComponent(msg.id) + '&tipo=' + encodeURIComponent(msg.arquivo) + (msg.n != null ? '&n=' + Number(msg.n) : '') + (msg.ver ? '&ver=1' : '') + (msg.vid && /^v\d+$/.test(msg.vid) ? '&vid=' + msg.vid : ''), { binario: true, tempo: 180000 });
         if (r.status !== 200) {
           let erro = 'O Estúdio respondeu ' + r.status + '.';
           try { erro = JSON.parse(new TextDecoder().decode(r.response)).erro || erro; } catch (e) {}
@@ -141,7 +149,7 @@ const chrome = (() => {
       if (msg.tipo === 'baixar') {
         if (!/^https:\/\//.test(msg.url || '')) return { ok: false, erro: 'Endereço inválido.' };
         let r = null;
-        try { const porta = await acharPorta(); r = await pedir('http://127.0.0.1:' + porta + '/api/leona/foto?url=' + encodeURIComponent(msg.url), { binario: true, tempo: 60000 }); } catch (e) { r = null; }   // 1º: pelo Estúdio deste computador (não depende da permissão do Tampermonkey)
+        try { const porta = await acharPorta(); r = await pedir(base(porta) + '/api/leona/foto?url=' + encodeURIComponent(msg.url), { binario: true, tempo: 60000 }); } catch (e) { r = null; }   // 1º: pelo Estúdio deste computador (não depende da permissão do Tampermonkey)
         if (!r || r.status !== 200) r = await pedir(msg.url, { binario: true, tempo: 60000 });   // 2º: direto, se o Estúdio antigo não tiver essa rota
         if (r.status !== 200) return { ok: false, erro: 'O servidor da foto respondeu ' + r.status + '.' };
         const by = new Uint8Array(r.response);
@@ -159,6 +167,7 @@ const chrome = (() => {
       if (msg.tipo === 'rostos') { const r = await estudio('/api/rostos?id=' + encodeURIComponent(String(msg.id || ''))); return ({ ok: r.status === 200, dados: r.json, erro: (r.json && r.json.erro) || '' }); }
       if (msg.tipo === 'prompt_usado') { const r = await estudio('/api/prompt-usado?id=' + encodeURIComponent(String(msg.id || ''))); return ({ ok: r.status === 200, dados: r.json, erro: (r.json && r.json.erro) || '' }); }
       if (msg.tipo === 'repetir') { const r = await estudio('/api/leona/repetir', { method: 'POST', body: JSON.stringify({ id: msg.id, cancelar: !!msg.cancelar }) }); return { ok: r.status === 200, erro: (r.json && r.json.erro) || '' }; }
+      if (msg.tipo === 'pix') { const r = await estudio('/api/leona-pix', { method: 'POST', body: JSON.stringify({ telefone: msg.telefone, valor: msg.valor, nome: msg.nome, forma: msg.forma }) }); return { ok: r.status === 200, dados: r.json, erro: (r.json && r.json.erro) || 'O Estúdio respondeu ' + r.status + '.' }; }
       if (msg.tipo === 'entregue') { const r = await estudio('/api/leona/entregue', { method: 'POST', body: JSON.stringify({ id: msg.id, tipo: msg.arquivo }) }); return { ok: r.status === 200 }; }
       return { ok: false, erro: 'Mensagem desconhecida.' };
     } catch (e) { return { ok: false, erro: String((e && e.message) || e) }; }
@@ -169,9 +178,17 @@ const chrome = (() => {
     const auto = () => GM_getValue('autoEnviar', true) !== false;
     GM_registerMenuCommand('Apertar Enviar sozinha: ' + (auto() ? 'LIGADO' : 'desligado') + ' (clique para trocar)', () => { storage.set({ autoEnviar: !auto() }); location.reload(); });
     GM_registerMenuCommand('Estúdio Eternize — versão ' + (typeof VERSAO_SCRIPT !== 'undefined' ? VERSAO_SCRIPT : '?'), () => alert('Versão do controle remoto: ' + (typeof VERSAO_SCRIPT !== 'undefined' ? VERSAO_SCRIPT : '?')));
+    GM_registerMenuCommand('Endereço do Estúdio em outro computador (Tailscale)…', () => {
+      const h = prompt('IP do computador do Estúdio (ex.: 100.75.86.19). Deixe vazio para usar o Estúdio deste computador:', ALVO());
+      if (h === null) return;
+      GM_setValue('host', h.trim());
+      if (h.trim()) { const t = prompt('Token de acesso (o mesmo configurado no Estúdio):', TOKEN()); if (t !== null) GM_setValue('token', t.trim()); }
+      else GM_deleteValue('token');
+      location.reload();
+    });
     GM_registerMenuCommand('Testar conexão com o Estúdio', async () => {
       const r = await tratar({ tipo: 'ping' });
-      alert(r.ok ? 'Estúdio ligado (versão ' + ((r.dados && r.dados.versao) || '?') + ') na porta ' + r.porta + '.' : 'Não achei o Estúdio. Abra o aplicativo do Estúdio.');
+      alert(r.ok ? 'Estúdio ligado (versão ' + ((r.dados && r.dados.versao) || '?') + ') na porta ' + r.porta + (ALVO() ? ' em ' + ALVO_IP() : '') + '.' : 'Não achei o Estúdio. Abra o aplicativo do Estúdio.');
     });
   } catch (e) {}
 
@@ -937,6 +954,135 @@ const chrome = (() => {
   bolaPonto.style.cssText = 'position:absolute;bottom:3px;right:3px;width:9px;height:9px;background:#8e8e9a;border:2px solid #16161a;border-radius:50%;pointer-events:none;box-sizing:content-box';
   btnPonto.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 3h5"/></svg>';
   caixaPonto.append(btnPonto, bolaPonto);
+  // ---------- "Enviar link": o cliente já recebeu o vídeo e pergunta "como faço o link?"; manda só o link do vídeo mais recente deste contato ----------
+  // Fica antes do ponto (posicionarPonto): o posicionar() do botão do Estúdio exige que nada fique entre ele e o próximo ícone da Leona.
+  const caixaLink = document.createElement('div');
+  caixaLink.id = 'estudio-link-caixa';
+  caixaLink.className = 'relative inline-flex';
+  const btnLink = document.createElement('button');
+  btnLink.type = 'button';
+  btnLink.id = 'estudio-link-btn';
+  btnLink.className = btn.className;
+  btnLink.style.cssText = 'gap:6px;padding-left:10px;padding-right:10px;font:600 12px system-ui,Segoe UI,sans-serif;white-space:nowrap';
+  btnLink.title = 'Enviar ao cliente o link para baixar o vídeo (sem mandar o vídeo de novo)';
+  btnLink.setAttribute('aria-label', 'Estúdio Eternize: enviar link do vídeo');
+  btnLink.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span>Enviar link</span>';
+  caixaLink.append(btnLink);
+  let linkOcupado = false;
+  btnLink.addEventListener('click', async () => {
+    const ch = chatAtual().id; if (!ch || linkOcupado) return;
+    linkOcupado = true; btnLink.disabled = true; const rot = btnLink.querySelector('span'); rot.textContent = 'Enviando…';
+    try {
+      let achado = null;
+      for (const h of await lerHist(ch)) {   // as homenagens deste contato, da mais nova para a mais antiga
+        let r = null; try { r = await chrome.runtime.sendMessage({ tipo: 'status', id: h.id }); } catch (e) {}
+        const d = r && r.dados;
+        if (d && d.video && d.video.estado === 'pronto') { achado = { id: h.id, vid: d.video.id }; break; }
+      }
+      if (!achado) { toast('Não achei um vídeo pronto deste contato neste computador. Abra o Estúdio e confira.'); return; }
+      videoMostrado[achado.id] = achado.vid;   // o vídeo certo é o do pedido
+      const file = await pegarArquivo(achado.id, 'video');
+      if (chatAtual().id !== ch) throw new Error('Você trocou de contato antes de enviar. Nada foi enviado.');
+      await enviarPelaApi(ch, file, 'video', true);
+      toast('Link do vídeo enviado ao cliente.');
+    } catch (e) { toast('Não consegui enviar o link: ' + ((e && e.message) || e)); }
+    finally { linkOcupado = false; btnLink.disabled = false; rot.textContent = 'Enviar link'; }
+  });
+  // ---------- "Enviar QR Code": cria o PIX deste contato no valor escolhido e manda a imagem e o código (0.17.74) ----------
+  const caixaPix = document.createElement('div');
+  caixaPix.id = 'estudio-pix-caixa';
+  caixaPix.className = 'relative inline-flex';
+  const btnPix = document.createElement('button');
+  btnPix.type = 'button';
+  btnPix.id = 'estudio-pix-btn';
+  btnPix.className = btn.className;
+  btnPix.style.cssText = 'gap:6px;padding-left:10px;padding-right:10px;font:600 12px system-ui,Segoe UI,sans-serif;white-space:nowrap';
+  btnPix.title = 'Cobrar este cliente pelo ASAAS: QR Code do PIX ou link de cartão';
+  btnPix.setAttribute('aria-label', 'Estúdio Eternize: cobrar pelo ASAAS');
+  btnPix.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 20h2"/></svg><span>ASAAS</span>';
+  const menuPix = document.createElement('div');
+  menuPix.id = 'estudio-pix-menu';
+  menuPix.hidden = true;
+  menuPix.style.cssText = 'position:fixed;z-index:2147483000;width:232px;padding:10px;border-radius:10px;background:#16161a;border:1px solid #2c2c34;box-shadow:0 8px 24px rgba(0,0,0,.45);font:13px system-ui,Segoe UI,sans-serif;color:#f2f2f5';
+  const estiloPix = 'box-sizing:border-box;width:100%;height:34px;border-radius:8px;border:1px solid #2c2c34;background:#202027;color:#f2f2f5;font:600 13px system-ui,Segoe UI,sans-serif;cursor:pointer';
+  const reais = v => 'R$ ' + v.toFixed(2).replace('.', ',');
+  let formaPix = 'pix';   // 'pix' (QR Code) ou 'link' (cartão)
+  const marcado = ';background:#2f6bff;border-color:#2f6bff';
+  function menuPixValores() {
+    menuPix.innerHTML = '<div style="margin-bottom:8px;font-weight:600">Como cobrar?</div>'
+      + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid #2c2c34">' + [['pix', 'Pix QR Code'], ['link', 'Link cartão']].map(([f, t]) => '<button type="button" data-forma="' + f + '" aria-pressed="' + (f === formaPix) + '" style="' + estiloPix + (f === formaPix ? marcado : '') + '">' + t + '</button>').join('') + '</div>'
+      + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">' + [19.9, 34.9, 50, 64.9].map(v => '<button type="button" data-valor="' + v + '" style="' + estiloPix + '">' + reais(v) + '</button>').join('') + '</div>'
+      + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px"><input id="estudio-pix-outro" inputmode="decimal" placeholder="Outro valor" style="' + estiloPix + ';padding:0 10px;cursor:text;text-align:center"><button type="button" data-outro style="' + estiloPix + '">Continuar</button></div>';
+  }
+  function menuPixConfirma(valor, alvo) {
+    menuPix.innerHTML = '<div style="margin-bottom:10px;line-height:1.35">Cobrar <b>' + reais(valor) + '</b> deste cliente ' + (formaPix === 'link' ? 'por <b>link de cartão</b>? O pagamento não é avisado sozinho: confira no ASAAS.' : 'por <b>Pix</b>?') + '</div>'
+      + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><button type="button" data-volta style="' + estiloPix + '">Voltar</button><button type="button" data-cobra style="' + estiloPix + ';background:#2f6bff;border-color:#2f6bff">Cobrar</button></div>';
+    menuPix.querySelector('[data-cobra]').onclick = () => cobrarPix(valor, alvo);
+    menuPix.querySelector('[data-volta]').onclick = menuPixValores;
+  }
+  async function contatoDoChat(chatId) {   // telefone e nome direto da Leona: o painel "Informações do cliente" não precisa estar aberto
+    try {
+      const tk = janelaPagina.localStorage.getItem('auth_token') || '';
+      const r = await fetch(API_LEONA + '/chats/' + encodeURIComponent(chatId), { headers: { Authorization: /^Bearer /i.test(tk) ? tk : 'Bearer ' + tk } });
+      const c = (await r.json()).customer || {};
+      return { telefone: String(c.phone_number || '').replace(/\D/g, ''), nome: String(c.full_name || c.name || '').trim() };
+    } catch (e) { return { telefone: '', nome: '' }; }
+  }
+  async function fotoDoQr(b64) {   // o ASAAS manda PNG preto e branco de 1 bit, que o WhatsApp não entrega: vira um JPEG comum
+    const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
+    const tela = document.createElement('canvas'); tela.width = tela.height = 900;
+    const g = tela.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 900, 900); g.imageSmoothingEnabled = false; g.drawImage(img, 45, 45, 810, 810);
+    const jpg = await new Promise(ok => tela.toBlob(ok, 'image/jpeg', 0.95));
+    return new File([jpg], 'pix.jpg', { type: 'image/jpeg' });
+  }
+  let pixOcupado = false;
+  async function cobrarPix(valor, alvo) {
+    if (pixOcupado) return;
+    menuPix.hidden = true;
+    const forma = formaPix;
+    if (chatAtual().id !== alvo.id) { toast('Você trocou de contato. Nada foi cobrado.'); return; }
+    pixOcupado = true; btnPix.disabled = true; const rot = btnPix.querySelector('span'); rot.textContent = 'Enviando…';
+    try {
+      const leona = await contatoDoChat(alvo.id);
+      const telefone = leona.telefone || alvo.telefone, nome = leona.nome || alvo.nome;
+      if (!telefone) throw new Error('Não achei o telefone deste contato.');
+      const r = await chrome.runtime.sendMessage({ tipo: 'pix', telefone, nome, valor, forma });
+      if (!r || !r.ok || !r.dados || !(forma === 'link' ? r.dados.link : r.dados.codigo)) throw new Error((r && r.erro) || 'O Estúdio não respondeu.');
+      if (chatAtual().id !== alvo.id) throw new Error('Você trocou de contato antes de enviar. Nada foi enviado.');
+      if (forma === 'link') {
+        await enviarTexto(alvo.id, 'Para pagar no cartão, toque no link:\n' + r.dados.link + '\n\nDepois de pagar, me mande o comprovante aqui. 💜');
+        toast('Link de ' + reais(valor) + ' enviado ao cliente.');
+        return;
+      }
+      if (r.dados.imagem) {
+        await enviarPelaApi(alvo.id, await fotoDoQr(r.dados.imagem), 'image');
+        await new Promise(ok => setTimeout(ok, 6000));   // a imagem demora mais que o texto: espera para chegar antes do código
+      }
+      await enviarTexto(alvo.id, r.dados.codigo);
+      toast('PIX de ' + reais(valor) + ' enviado ao cliente.');
+    } catch (e) { toast('Não consegui enviar o PIX: ' + ((e && e.message) || e)); }
+    finally { pixOcupado = false; btnPix.disabled = false; rot.textContent = 'ASAAS'; }
+  }
+  btnPix.addEventListener('click', () => {
+    if (!menuPix.hidden) { menuPix.hidden = true; return; }
+    if (!chatAtual().id) return;
+    formaPix = 'pix'; menuPixValores(); menuPix.hidden = false;
+    if (menuPix.parentElement !== document.body) document.body.appendChild(menuPix);   // fora da barra da Leona, que corta o que passa da altura dela
+    const rb = btnPix.getBoundingClientRect();
+    menuPix.style.top = (rb.bottom + 6) + 'px';
+    menuPix.style.left = Math.max(8, Math.min(rb.left, innerWidth - 240)) + 'px';
+  });
+  menuPix.addEventListener('click', ev => {
+    const t = ev.target.closest('[data-valor],[data-outro],[data-forma]'); if (!t) return;
+    if (t.dataset.forma) { formaPix = t.dataset.forma; ev.stopPropagation(); menuPixValores(); return; }
+    const bruto = t.dataset.valor || menuPix.querySelector('#estudio-pix-outro').value.replace(/[^\d,.]/g, '').replace(',', '.');
+    const valor = Math.round(Number(bruto) * 100) / 100;
+    if (!(valor >= 1 && valor <= 500)) { toast('Digite um valor entre R$ 1,00 e R$ 500,00.'); return; }
+    menuPixConfirma(valor, chatAtual());
+  });
+  menuPix.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter' && ev.target.id === 'estudio-pix-outro') menuPix.querySelector('[data-outro]').click(); });
+  caixaPix.append(btnPix);
+
   const pop = document.createElement('div');
   pop.id = 'estudio-ponto-pop';
   const popSombra = pop.attachShadow({ mode: 'open' });
@@ -1021,6 +1167,18 @@ const chrome = (() => {
       document.body.appendChild(caixaPonto);
     }
     if (!pop.parentElement) document.body.appendChild(pop);
+    if (caixa.parentElement) {   // "Enviar link" só com chat aberto, logo antes do ponto
+      if (caixaLink.nextElementSibling !== caixaPonto || caixaLink.parentElement !== caixaPonto.parentElement) {
+        caixaLink.style.cssText = caixa.style.position === 'fixed' ? 'position:fixed;top:14px;right:390px;z-index:2147483000;' : '';
+        caixaPonto.before(caixaLink);
+      }
+    } else if (caixaLink.parentElement) caixaLink.remove();
+    if (caixaLink.parentElement) {   // "Enviar QR Code" fica colado antes do "Enviar link"
+      if (caixaPix.nextElementSibling !== caixaLink) {
+        caixaPix.style.cssText = caixaLink.style.position === 'fixed' ? 'position:fixed;top:14px;right:500px;z-index:2147483000;' : 'position:relative;display:inline-flex;';
+        caixaLink.before(caixaPix);
+      }
+    } else if (caixaPix.parentElement) { menuPix.hidden = true; caixaPix.remove(); }
   }
   setInterval(() => { if (!document.hidden) carregarPonto(); }, 60000);
   setTimeout(carregarPonto, 3000);
@@ -1229,6 +1387,14 @@ const chrome = (() => {
     const a = dv * Math.PI / 180, co = Math.cos(a), si = Math.sin(a), cx = .5, cy = hn / 2;
     return ts.map(t => ({ ...t, r: t.r * razao, pts: t.pts.map(([x, y]) => { const dx = x - cx, dy = y - cy; return [cx + razao * (dx * co - dy * si), cy + razao * (dx * si + dy * co)]; }) }));
   }
+  // muda o ângulo: a moldura de recorte acompanha o que está dentro dela (a pessoa continua no quadro), girando em volta do meio da foto como o resto
+  function angularCorte(c, dv, razao, hn) {
+    const a = dv * Math.PI / 180, co = Math.cos(a), si = Math.sin(a);
+    const dx = (c.x + c.w / 2) - .5, dy = (c.y + c.h / 2) * hn - hn / 2;
+    const cx = .5 + razao * (dx * co - dy * si), cy = (hn / 2 + razao * (dx * si + dy * co)) / hn;
+    const w = Math.min(1, Math.max(MIN_CORTE, c.w * razao)), h = Math.min(1, Math.max(MIN_CORTE, c.h * razao));
+    return { x: lim(cx - w / 2, 0, 1 - w), y: lim(cy - h / 2, 0, 1 - h), w, h };
+  }
   function baseFinal(img, e, maxSide) {   // a foto girada e borrada, só do tamanho que o recorte de maxSide precisa (antes: sempre até 6000 px, e duas vezes)
     const rot = ((e.rot % 4) + 4) % 4, rw = rot % 2 ? img.naturalHeight : img.naturalWidth, rh = rot % 2 ? img.naturalWidth : img.naturalHeight;
     const c = e.crop || { x: 0, y: 0, w: 1, h: 1 };
@@ -1408,7 +1574,9 @@ const chrome = (() => {
     if (novo === antes) return;
     if (passo) guardarPasso();
     const sw = ed.img.naturalWidth, sh = ed.img.naturalHeight;
-    ed.tracos = angularTracos(ed.tracos, v - vistoAng(), escalaAng(novo, sw, sh) / escalaAng(antes, sw, sh), alturaDe(ed));
+    const dv = v - vistoAng(), razao = escalaAng(novo, sw, sh) / escalaAng(antes, sw, sh);
+    ed.tracos = angularTracos(ed.tracos, dv, razao, alturaDe(ed));
+    if (ed.crop) { ed.crop = angularCorte(ed.crop, dv, razao, alturaDe(ed)); posCorte(); }
     ed.ang = novo; giros[ed.src] = { rot: ed.rot, flip: ed.flip, ang: novo };
     atualizarAngulo();
   }
@@ -2202,7 +2370,16 @@ const chrome = (() => {
   // Envio direto pela API da Leona (o mesmo que o clipe faz): sobe o arquivo e posta a mensagem no chat PELO NÚMERO, então funciona
   // com qualquer chat aberto (ou nenhum). O editor pode largar o pedido, ir para o próximo cliente, e a homenagem sai sozinha.
   const API_LEONA = 'https://apiaws.leonasolutions.io/api/v1';
-  async function enviarPelaApi(chatId, file, tipo) {
+  async function enviarTexto(chatId, texto) {   // mensagem só de texto no chat (o código PIX vai sozinho, para o cliente copiar)
+    let tk = ''; try { tk = janelaPagina.localStorage.getItem('auth_token') || ''; } catch (e) {}
+    if (!tk) throw new Error('Não achei o login da Leona nesta aba.');
+    const r = await fetch(API_LEONA + '/chats/' + encodeURIComponent(chatId) + '/messages', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: /^Bearer /i.test(tk) ? tk : 'Bearer ' + tk },
+      body: JSON.stringify({ message: { content: texto, message_type: 'text', media_url: null, caption: '', reply_to_message_id: null, is_reply: false } }),
+    });
+    if (!r.ok) throw new Error('A Leona recusou a mensagem (' + r.status + ').');
+  }
+  async function enviarPelaApi(chatId, file, tipo, soLink) {   // soLink: sobe o vídeo só para ter o endereço e manda SÓ a mensagem com o link (botão "Enviar link")
     let tk = ''; try { tk = janelaPagina.localStorage.getItem('auth_token') || ''; } catch (e) {}
     if (!tk) throw new Error('Não achei o login da Leona nesta aba.');
     const aut = { Authorization: /^Bearer /i.test(tk) ? tk : 'Bearer ' + tk };
@@ -2212,6 +2389,14 @@ const chrome = (() => {
     if (!up.ok) throw new Error('A Leona recusou o arquivo (upload ' + up.status + ').');
     const u = await up.json().catch(() => null);
     if (!u || !u.url) throw new Error('A Leona não devolveu o endereço do arquivo.');
+    if (soLink) {
+      const l = await fetch(API_LEONA + '/chats/' + encodeURIComponent(chatId) + '/messages', {
+        method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, aut),
+        body: JSON.stringify({ message: { content: 'Baixe seu vídeo no celular: ' + u.url, message_type: 'text', media_url: null, caption: '', reply_to_message_id: null, is_reply: false } }),
+      });
+      if (!l.ok) { let t = ''; try { t = (await l.text()).slice(0, 160); } catch (e) {} throw new Error('A Leona recusou a mensagem (' + l.status + '). ' + t); }
+      return true;
+    }
     const msg = await fetch(API_LEONA + '/chats/' + encodeURIComponent(chatId) + '/messages', {
       method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, aut),
       body: JSON.stringify({ message: { content: '', message_type: tp, media_url: u.url, caption: '', filename: u.filename || file.name, file_size: u.file_size || file.size, reply_to_message_id: null, is_reply: false } }),
